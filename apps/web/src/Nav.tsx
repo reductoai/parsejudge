@@ -51,7 +51,13 @@ export const Shell = ({
   </div>
 );
 
-export const SiteBar = ({ user, active }: { readonly user?: string | null; readonly active?: "runs" | "methodology" }) => (
+export const SiteBar = ({
+  user,
+  active,
+}: {
+  readonly user?: string | null;
+  readonly active?: "runs" | "examples" | "methodology";
+}) => (
   <div className="topbar site-bar">
     <div className="site-bar-in">
       <Go className="site-brand" to="/">
@@ -63,6 +69,9 @@ export const SiteBar = ({ user, active }: { readonly user?: string | null; reado
             Runs
           </Go>
         )}
+        <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
+          Examples
+        </Go>
         <Go to="/methodology" className={active === "methodology" ? "is-strong" : undefined}>
           Methodology
         </Go>
@@ -92,7 +101,7 @@ export const SiteFoot = () => (
 );
 
 /** The site bar on pages that are not yet in the design's frame. */
-export const Nav = (props: { readonly user?: string | null; readonly active?: "runs" | "methodology" }) => (
+export const Nav = (props: { readonly user?: string | null; readonly active?: "runs" | "examples" | "methodology" }) => (
   <div className="pjx pjx-nav" data-topbar-rule="always">
     <div className="app">
       <div className="main-col">
