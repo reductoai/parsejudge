@@ -4,6 +4,11 @@ import { currentUser } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
 import { parseMarkdown, renderMath, wrapRawMath } from "./math.ts";
 import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
+import { ProviderMark } from "./ProviderMark.tsx";
+
+const scoreTier = (score: number): "high" | "mid" | "warn" | "low" =>
+  score >= 9.0 ? "high" : score >= 8.5 ? "mid" : score >= 8.0 ? "warn" : "low";
+
 import { usePage } from "./seo.ts";
 import "./parsearena.css";
 
@@ -267,9 +272,8 @@ export const ParseArena = () => {
   const [h2hB, setH2hB] = useState<string>("");
 
   // Where providers disagree controls
-  const [gapThreshold, setGapThreshold] = useState<GapThreshold>(0);
-  const [disagreeView, setDisagreeView] = useState<DisagreeView>("pages");
-  const [hoveredPage, setHoveredPage] = useState<DisagreePageItem | null>(null);
+  const [gapThreshold, setGapThreshold] = useState<GapThreshold>(2);
+  const [disagreeView, setDisagreeView] = useState<DisagreeView>("categories");
 
   // Output inspector (below overview charts)
   const [inspectSubset, setInspectSubset] = useState<string>("all");
@@ -828,6 +832,87 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
+                {/* 0. Live instant-takeaway summary cards (update dynamically with active filters) */}
+                {activePageCount > 0 &&
+                  rankedRows.length > 0 &&
+                  (() => {
+                    const topOverall = rankedRows[0];
+                    const tableBest = [...rankedRows]
+                      .filter((r) => r.subsetMeans.table !== null && r.subsetMeans.table !== undefined)
+                      .sort((a, b) => (b.subsetMeans.table ?? -1) - (a.subsetMeans.table ?? -1))[0];
+                    const bestValue = [...rankedRows]
+                      .filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0)
+                      .sort((a, b) => {
+                        const pa = a.model.listPricePer1k ?? 99;
+                        const pb = b.model.listPricePer1k ?? 99;
+                        const va = a.sliceMean - Math.log10(pa + 0.5) * 0.65;
+                        const vb = b.sliceMean - Math.log10(pb + 0.5) * 0.65;
+                        return vb - va;
+                      })[0];
+                    return (
+                      <section className="pa-takeaways" aria-label="Quick takeaways for current filter">
+                        {topOverall && (
+                          <button
+                            type="button"
+                            className="pa-takeaway-card"
+                            onClick={() => jumpToInspectModel(topOverall.model.id)}
+                          >
+                            <span className="pa-tk-label">{isFiltered ? `Top in ${activeSliceLabel}` : "Top Overall"}</span>
+                            <div className="pa-tk-main">
+                              <ProviderMark provider={topOverall.model.provider} size={20} />
+                              <span className="pa-tk-name">{shortModelLabel(topOverall.model)}</span>
+                              <span className={`pa-score-pill is-${scoreTier(topOverall.sliceMean)}`}>
+                                {topOverall.sliceMean.toFixed(2)}
+                              </span>
+                            </div>
+                            <span className="pa-tk-sub">
+                              Highest blind score across {activePageCount.toLocaleString("en-US")} pages · Click to inspect
+                            </span>
+                          </button>
+                        )}
+                        {tableBest && (
+                          <button
+                            type="button"
+                            className="pa-takeaway-card"
+                            onClick={() => setSubsetFilter(subsetFilter === "table" ? "all" : "table")}
+                          >
+                            <span className="pa-tk-label">Best for Tables</span>
+                            <div className="pa-tk-main">
+                              <ProviderMark provider={tableBest.model.provider} size={20} />
+                              <span className="pa-tk-name">{shortModelLabel(tableBest.model)}</span>
+                              <span className={`pa-score-pill is-${scoreTier(tableBest.subsetMeans.table ?? 0)}`}>
+                                {(tableBest.subsetMeans.table ?? 0).toFixed(2)}
+                              </span>
+                            </div>
+                            <span className="pa-tk-sub">
+                              Top table extraction score · Click to{" "}
+                              {subsetFilter === "table" ? "show all types" : "filter to Tables"}
+                            </span>
+                          </button>
+                        )}
+                        {bestValue && (
+                          <button
+                            type="button"
+                            className="pa-takeaway-card"
+                            onClick={() => jumpToInspectModel(bestValue.model.id)}
+                          >
+                            <span className="pa-tk-label">Best Value</span>
+                            <div className="pa-tk-main">
+                              <ProviderMark provider={bestValue.model.provider} size={20} />
+                              <span className="pa-tk-name">{shortModelLabel(bestValue.model)}</span>
+                              <span className={`pa-score-pill is-${scoreTier(bestValue.sliceMean)}`}>
+                                {bestValue.sliceMean.toFixed(2)}
+                              </span>
+                            </div>
+                            <span className="pa-tk-sub">
+                              {fmtPrice(bestValue.model.listPricePer1k)} per 1k pages · Strongest score per dollar
+                            </span>
+                          </button>
+                        )}
+                      </section>
+                    );
+                  })()}
+
                 {/* 1. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
                 <section className="pa-section" aria-labelledby="pa-rankings-h">
                   <div className="pa-sec-head">
@@ -970,28 +1055,33 @@ export const ParseArena = () => {
                                 </td>
                                 <td className="pa-rank">{idx + 1}</td>
                                 <td>
-                                  <div className="pa-model-cell">
-                                    <span className="pa-model-name">
-                                      {m.label}
-                                      <span className={`pa-tag ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
-                                      {m.failed > 0 && (
-                                        <span
-                                          className="pa-tag fail"
-                                          title={`${m.failed} pages failed to parse and were scored as empty output`}
-                                        >
-                                          {m.failed} failed
-                                        </span>
-                                      )}
-                                    </span>
-                                    <span className="pa-model-sub">
-                                      {m.provider} · {m.version}
-                                    </span>
+                                  <div className="pa-model-row-flex">
+                                    <ProviderMark provider={m.provider} size={19} className="pa-tbl-mark" />
+                                    <div className="pa-model-cell">
+                                      <span className="pa-model-name">
+                                        {m.label}
+                                        <span className={`pa-tag ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
+                                        {m.failed > 0 && (
+                                          <span
+                                            className="pa-tag fail"
+                                            title={`${m.failed} pages failed to parse and were scored as empty output`}
+                                          >
+                                            {m.failed} failed
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="pa-model-sub">
+                                        {m.provider} · {m.version}
+                                      </span>
+                                    </div>
                                   </div>
                                 </td>
                                 <td>
                                   <div className="pa-score-bar-wrap">
                                     <div className="pa-score-main">
-                                      <span className="pa-score-num">{row.sliceMean.toFixed(2)}</span>
+                                      <span className={`pa-score-pill is-${scoreTier(row.sliceMean)}`}>
+                                        {row.sliceMean.toFixed(2)}
+                                      </span>
                                     </div>
                                     <div className="pa-bar-track">
                                       <div
@@ -1084,7 +1174,12 @@ export const ParseArena = () => {
                             </div>
                           </div>
                         </div>
-                        <DocTypeChart series={docTypeSeries} checkedRows={checkedRows} activeSubset={subsetFilter} />
+                        <DocTypeChart
+                          series={docTypeSeries}
+                          checkedRows={checkedRows}
+                          activeSubset={subsetFilter}
+                          onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
+                        />
                         <div className="pa-chart-footnote">
                           Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
                           of Score vs. latency.
@@ -1220,24 +1315,23 @@ export const ParseArena = () => {
                   )}
                 </section>
 
-                {/* 4. Where providers disagree (clearer explanation + gap filters + click to inspect) */}
+                {/* 4. Where providers disagree (clear category summary + clickable sample-page gap cards) */}
                 <section className="pa-section rp-card dg-card pa-report-card" aria-labelledby="pa-dg-h">
                   <div className="rp-sec-h pa-dg-head">
                     <div>
                       <h2 id="pa-dg-h">Where providers disagree</h2>
                       <p className="pa-dg-explain">
-                        Each vertical range shows the spread between the highest and lowest checked provider on one page (1–10
-                        blind score), ordered from widest gap to narrowest. Larger gaps mean parsers disagreed most on that page.
+                        Shows which document types and specific pages create the biggest quality gaps between your selected
+                        parsers. Click any category to filter the rankings, or open a sample page to inspect outputs side by side.
                       </p>
                     </div>
                     <div className="pa-dg-controls">
                       <div className="pa-seg" role="tablist" aria-label="Minimum score gap">
                         {(
                           [
-                            [0, "All"],
-                            [2, "2+"],
-                            [3, "3+"],
-                            [5, "5+"],
+                            [2, "2+ pts"],
+                            [3, "3+ pts"],
+                            [5, "5+ pts"],
                           ] as const
                         ).map(([g, label]) => (
                           <button
@@ -1256,20 +1350,20 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           role="tab"
-                          aria-selected={disagreeView === "pages"}
-                          className={`pa-seg-btn${disagreeView === "pages" ? " is-active" : ""}`}
-                          onClick={() => setDisagreeView("pages")}
-                        >
-                          Widest-gap pages
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
                           aria-selected={disagreeView === "categories"}
                           className={`pa-seg-btn${disagreeView === "categories" ? " is-active" : ""}`}
                           onClick={() => setDisagreeView("categories")}
                         >
                           By document type
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={disagreeView === "pages"}
+                          className={`pa-seg-btn${disagreeView === "pages" ? " is-active" : ""}`}
+                          onClick={() => setDisagreeView("pages")}
+                        >
+                          Biggest-gap samples
                         </button>
                       </div>
                     </div>
@@ -1280,75 +1374,47 @@ export const ParseArena = () => {
                   ) : disagreeData.all.length === 0 ? (
                     <div className="pa-chart-empty">No pages match this Industry × Document type filter.</div>
                   ) : disagreeView === "categories" ? (
-                    <div className="pa-dg-cat-grid">
-                      {disagreeData.bySubset.map((c) => (
-                        <div key={c.label} className="pa-dg-cat-card">
-                          <div className="pa-dg-cat-top">
-                            <strong>{c.label}</strong>
-                            <span className="pa-card-sub">{c.count} pages</span>
-                          </div>
-                          <div className="pa-dg-cat-metrics">
-                            <div>
-                              <span className="pa-dg-big">{c.meanGap.toFixed(2)}</span>
-                              <span className="pa-dg-lbl">avg score gap (pts)</span>
-                            </div>
-                            <div>
-                              <span className="pa-dg-big">{(c.wideShare * 100).toFixed(0)}%</span>
-                              <span className="pa-dg-lbl">pages with {gapThreshold > 0 ? gapThreshold : 2}+ pt gap</span>
-                            </div>
-                          </div>
-                          <div className="pa-bar-track">
-                            <div
-                              className="pa-bar-fill"
-                              style={{ width: `${Math.min(100, c.meanGap * 16)}%`, background: "#6b3fa0" }}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : disagreeData.filtered.length === 0 ? (
-                    <div className="pa-chart-empty">
-                      No pages in this filter have a score gap of {gapThreshold}+ points among the checked providers.
-                    </div>
-                  ) : (
                     <>
-                      <div className="pa-dg-summary-strip">
-                        <span>
-                          <strong>{disagreeData.filtered.length.toLocaleString("en-US")}</strong> of{" "}
-                          {activePageCount.toLocaleString("en-US")} pages{" "}
-                          {gapThreshold > 0 ? `have a ${gapThreshold}+ pt score gap` : "ranked by score gap"}
-                        </span>
-                        <span className="pa-card-sub">
-                          Showing top {Math.min(48, disagreeData.filtered.length)} widest-gap pages · Hover any column for exact
-                          scores
-                        </span>
+                      <div className="pa-dg-cat-grid">
+                        {disagreeData.bySubset.map((c) => {
+                          const subMatch = summary.subsets.find((s) => s.label === c.label);
+                          const isSelected = subMatch ? subsetFilter === subMatch.id : false;
+                          return (
+                            <button
+                              key={c.label}
+                              type="button"
+                              className={`pa-dg-cat-card is-clickable${isSelected ? " is-active" : ""}`}
+                              onClick={() => subMatch && setSubsetFilter(isSelected ? "all" : subMatch.id)}
+                            >
+                              <div className="pa-dg-cat-top">
+                                <strong>{c.label}</strong>
+                                <span className="pa-card-sub">{c.count} pages</span>
+                              </div>
+                              <div className="pa-dg-cat-metrics">
+                                <div>
+                                  <span className="pa-dg-big">{(c.wideShare * 100).toFixed(0)}%</span>
+                                  <span className="pa-dg-lbl">pages with {gapThreshold > 0 ? gapThreshold : 2}+ pt gap</span>
+                                </div>
+                                <div>
+                                  <span className="pa-dg-big">{c.meanGap.toFixed(2)}</span>
+                                  <span className="pa-dg-lbl">avg spread (pts)</span>
+                                </div>
+                              </div>
+                              <div className="pa-bar-track">
+                                <div
+                                  className="pa-bar-fill"
+                                  style={{ width: `${Math.min(100, c.wideShare * 100)}%`, background: "#5b0f5c" }}
+                                />
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
-
-                      <DisagreeRangeChart
-                        items={disagreeData.filtered.slice(0, 48)}
-                        hovered={hoveredPage}
-                        onHover={setHoveredPage}
-                        onSelectInspectable={(item) => {
-                          if (item.inspectableId) jumpToInspectPage(item.inspectableId, item.bestId, item.worstId);
-                        }}
-                      />
-
-                      <div className="pa-dg-legend">
-                        {checkedRows.map((row) => (
-                          <span key={row.model.id} className="pa-dg-leg-item">
-                            <span className="pa-dot" style={{ background: row.color }} />
-                            {shortModelLabel(row.model)}
-                          </span>
-                        ))}
-                      </div>
-
                       {topInspectableDisagreements.length > 0 && (
                         <div className="pa-dg-jump-box">
-                          <div className="pa-dg-jump-title">
-                            Jump to inspectable pages where checked providers disagreed most:
-                          </div>
+                          <div className="pa-dg-jump-title">Inspect sample pages where checked providers disagreed most:</div>
                           <div className="pa-dg-jump-list">
-                            {topInspectableDisagreements.map((item) => (
+                            {topInspectableDisagreements.slice(0, 4).map((item) => (
                               <button
                                 key={item.inspectableId}
                                 type="button"
@@ -1359,7 +1425,8 @@ export const ParseArena = () => {
                               >
                                 <span className="mono">{item.inspectableId}</span>
                                 <span className="pa-dg-jump-meta">
-                                  {item.subsetLabel} · {item.min.toFixed(1)}–{item.max.toFixed(1)} (gap {item.gap.toFixed(1)})
+                                  {item.subsetLabel} · {item.min.toFixed(1)} to {item.max.toFixed(1)} ({item.gap.toFixed(1)} pt
+                                  gap)
                                 </span>
                                 <span className="pa-dg-jump-go">Inspect ↓</span>
                               </button>
@@ -1368,6 +1435,55 @@ export const ParseArena = () => {
                         </div>
                       )}
                     </>
+                  ) : topInspectableDisagreements.length === 0 ? (
+                    <div className="pa-chart-empty">
+                      No inspectable sample pages in this filter have a score gap of {gapThreshold}+ points among the checked
+                      providers. Try switching to 2+ pts or resetting a filter.
+                    </div>
+                  ) : (
+                    <div className="pa-dg-sample-grid">
+                      {topInspectableDisagreements.map((item) => {
+                        const bestScore = item.scores.find((s) => s.modelId === item.bestId);
+                        const worstScore = item.scores.find((s) => s.modelId === item.worstId);
+                        const bestModel = summary.models.find((m) => m.id === item.bestId);
+                        const worstModel = summary.models.find((m) => m.id === item.worstId);
+                        return (
+                          <button
+                            key={item.inspectableId}
+                            type="button"
+                            className="pa-dg-sample-card"
+                            onClick={() => item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)}
+                          >
+                            <div className="pa-dg-sample-top">
+                              <span className="pa-dg-sample-cat">{item.subsetLabel}</span>
+                              <span className="pa-dg-gap-badge">{item.gap.toFixed(1)} pt gap</span>
+                            </div>
+                            <div className="pa-dg-sample-pair">
+                              {bestScore && (
+                                <div className="pa-dg-pair-row">
+                                  <span className="pa-dg-pair-tag is-best">Highest</span>
+                                  <ProviderMark provider={bestModel?.provider ?? bestScore.label} size={15} />
+                                  <span className="pa-dg-pair-name">{bestScore.label}</span>
+                                  <span className="pa-score-pill is-high">{bestScore.score.toFixed(1)}</span>
+                                </div>
+                              )}
+                              {worstScore && (
+                                <div className="pa-dg-pair-row">
+                                  <span className="pa-dg-pair-tag is-worst">Lowest</span>
+                                  <ProviderMark provider={worstModel?.provider ?? worstScore.label} size={15} />
+                                  <span className="pa-dg-pair-name">{worstScore.label}</span>
+                                  <span className="pa-score-pill is-low">{worstScore.score.toFixed(1)}</span>
+                                </div>
+                              )}
+                            </div>
+                            <div className="pa-dg-sample-foot">
+                              <span className="mono">{item.inspectableId}</span>
+                              <span className="pa-dg-jump-go">Inspect side by side →</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </section>
 
@@ -1625,9 +1741,10 @@ export const ParseArena = () => {
   );
 };
 
-/* ---------- Report-style SVG charts (matching ParseJudge's Report.tsx look & feel) ---------- */
+/* ---------- Interactive, clickable SVG charts ---------- */
 
 const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedModelRow> }) => {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const W = 500;
   const H = 232;
   const m = { l: 42, r: 22, t: 14, b: 40 };
@@ -1646,61 +1763,96 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
 
   const midX = (m.l + W - m.r) / 2;
   const midY = (m.t + H - m.b) / 2;
+  const activeRow = rows.find((r) => r.model.id === selectedId) ?? rows[0] ?? null;
 
   return (
-    <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score versus price scatter plot">
-      <rect className="pa-zone" x={m.l} y={m.t} width={midX - m.l} height={midY - m.t} rx={4} />
-      <text className="pa-zone-l" x={m.l + 8} y={m.t + 16}>
-        Ideal
-      </text>
-      {yTicks.map((v) => (
-        <g key={v}>
-          <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
-          <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
-            {v}
-          </text>
-        </g>
-      ))}
-      {xTicks.map((t) => (
-        <g key={t}>
-          <line className="pa-ax-grid" x1={sx(t)} x2={sx(t)} y1={m.t} y2={H - m.b} />
-          <text className="pa-ax-txt" x={sx(t)} y={H - m.b + 16} textAnchor="middle">
-            ${t}
-          </text>
-        </g>
-      ))}
-      <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-        Price per 1k pages (log)
-      </text>
-      <text
-        className="pa-ax-title"
-        x={12}
-        y={(m.t + H - m.b) / 2}
-        textAnchor="middle"
-        transform={`rotate(-90 12 ${(m.t + H - m.b) / 2})`}
-      >
-        Mean score
-      </text>
-      {rows.map((r, i) => {
-        const cx = sx(r.model.listPricePer1k ?? 1);
-        const cy = sy(r.sliceMean);
-        const rightSide = cx > W - m.r - 120;
-        // Slight vertical stagger for providers at identical $10 price
-        const dy = i % 2 === 0 ? -4 : 11;
-        return (
-          <g key={r.model.id}>
-            <circle cx={cx} cy={cy} r={5} fill={r.color} stroke="#fff" strokeWidth={1.5}>
-              <title>
-                {r.model.label}: {r.sliceMean.toFixed(2)} ({fmtPrice(r.model.listPricePer1k)} / 1k pages)
-              </title>
-            </circle>
-            <text className="pa-pt-lbl" x={rightSide ? cx - 8 : cx + 8} y={cy + dy} textAnchor={rightSide ? "end" : "start"}>
-              {shortModelLabel(r.model)} {r.sliceMean.toFixed(1)}
+    <>
+      <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score versus price scatter plot">
+        <rect className="pa-zone" x={m.l} y={m.t} width={midX - m.l} height={midY - m.t} rx={6} />
+        <text className="pa-zone-l" x={m.l + 8} y={m.t + 16}>
+          Higher score, lower cost
+        </text>
+        {yTicks.map((v) => (
+          <g key={v}>
+            <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+            <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
+              {v}
             </text>
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {xTicks.map((t) => (
+          <g key={t}>
+            <line className="pa-ax-grid" x1={sx(t)} x2={sx(t)} y1={m.t} y2={H - m.b} />
+            <text className="pa-ax-txt" x={sx(t)} y={H - m.b + 16} textAnchor="middle">
+              ${t}
+            </text>
+          </g>
+        ))}
+        <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
+          Price per 1k pages (log scale)
+        </text>
+        <text
+          className="pa-ax-title"
+          x={12}
+          y={(m.t + H - m.b) / 2}
+          textAnchor="middle"
+          transform={`rotate(-90 12 ${(m.t + H - m.b) / 2})`}
+        >
+          Mean score
+        </text>
+        {rows.map((r, i) => {
+          const cx = sx(r.model.listPricePer1k ?? 1);
+          const cy = sy(r.sliceMean);
+          const rightSide = cx > W - m.r - 130;
+          const dy = i % 2 === 0 ? -6 : 12;
+          const isAct = activeRow?.model.id === r.model.id;
+          return (
+            // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
+            <g
+              key={r.model.id}
+              className="pa-chart-pt"
+              role="button"
+              tabIndex={0}
+              aria-label={`Select ${r.model.label}: ${r.sliceMean.toFixed(2)} at ${fmtPrice(r.model.listPricePer1k)} per 1k pages`}
+              onClick={() => setSelectedId(r.model.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedId(r.model.id);
+                }
+              }}
+            >
+              {isAct && <circle cx={cx} cy={cy} r={10} fill={r.color} opacity={0.18} />}
+              <circle cx={cx} cy={cy} r={isAct ? 6.5 : 5} fill={r.color} stroke="#fff" strokeWidth={1.8}>
+                <title>
+                  {r.model.label}: {r.sliceMean.toFixed(2)} ({fmtPrice(r.model.listPricePer1k)} / 1k pages)
+                </title>
+              </circle>
+              <text
+                className={`pa-pt-lbl${isAct ? " is-active" : ""}`}
+                x={rightSide ? cx - 9 : cx + 9}
+                y={cy + dy}
+                textAnchor={rightSide ? "end" : "start"}
+              >
+                {shortModelLabel(r.model)} {r.sliceMean.toFixed(1)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {activeRow && (
+        <div className="pa-chart-readout" role="status">
+          <div className="pa-readout-left">
+            <ProviderMark provider={activeRow.model.provider} size={16} />
+            <strong>{activeRow.model.label}</strong>
+          </div>
+          <div className="pa-readout-stats">
+            <span className={`pa-score-pill is-${scoreTier(activeRow.sliceMean)}`}>{activeRow.sliceMean.toFixed(2)} / 10</span>
+            <span className="pa-readout-price">{fmtPrice(activeRow.model.listPricePer1k)} per 1k pages</span>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 
@@ -1708,6 +1860,7 @@ const DocTypeChart = ({
   series,
   checkedRows,
   activeSubset,
+  onSelectSubset,
 }: {
   readonly series: ReadonlyArray<{
     readonly subset: SubsetInfo;
@@ -1721,7 +1874,9 @@ const DocTypeChart = ({
   }>;
   readonly checkedRows: ReadonlyArray<ComputedModelRow>;
   readonly activeSubset: string;
+  readonly onSelectSubset: (subsetId: string) => void;
 }) => {
+  const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const W = 500;
   const H = 232;
   const m = { l: 42, r: 16, t: 14, b: 40 };
@@ -1732,6 +1887,8 @@ const DocTypeChart = ({
   const sy = (s: number) => m.t + ((10 - s) / (10 - minScore)) * (H - m.t - m.b);
   const yTicks: number[] = [];
   for (let v = minScore; v <= 10; v++) yTicks.push(v);
+
+  const spotlightRow = checkedRows.find((r) => r.model.id === spotlightId) ?? null;
 
   return (
     <>
@@ -1745,17 +1902,36 @@ const DocTypeChart = ({
           </g>
         ))}
         {series.map((s, i) => (
-          <g key={s.subset.id}>
+          // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
+          <g
+            key={s.subset.id}
+            className="pa-chart-pt"
+            role="button"
+            tabIndex={0}
+            aria-label={`Filter rankings to ${s.subset.label}`}
+            onClick={() => onSelectSubset(s.subset.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelectSubset(s.subset.id);
+              }
+            }}
+          >
             {activeSubset === s.subset.id && (
               <rect className="pa-zone" x={sx(i) - 24} y={m.t} width={48} height={H - m.t - m.b} rx={4} />
             )}
-            <text className="pa-ax-txt" x={sx(i)} y={H - m.b + 16} textAnchor="middle">
+            <text
+              className={`pa-ax-txt${activeSubset === s.subset.id ? " is-active" : ""}`}
+              x={sx(i)}
+              y={H - m.b + 16}
+              textAnchor="middle"
+            >
               {shortSubsetLabel(s.subset)}
             </text>
           </g>
         ))}
         <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-          Document type
+          Document type (click a label to filter)
         </text>
         <text
           className="pa-ax-title"
@@ -1777,11 +1953,32 @@ const DocTypeChart = ({
             .filter((p): p is { x: number; y: number; v: number; sub: string } => p !== null);
           if (pts.length === 0) return null;
           const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+          const isSpot = spotlightRow === null || spotlightRow.model.id === row.model.id;
           return (
-            <g key={row.model.id}>
-              <path d={d} fill="none" stroke={row.color} strokeWidth={2} strokeLinejoin="round" opacity={0.9} />
+            // biome-ignore lint/a11y/noStaticElementInteractions: Clicking a model curve spotlights it and shows exact scores below.
+            <g
+              key={row.model.id}
+              className="pa-chart-pt"
+              opacity={isSpot ? 1 : 0.18}
+              onClick={() => setSpotlightId(spotlightId === row.model.id ? null : row.model.id)}
+            >
+              <path
+                d={d}
+                fill="none"
+                stroke={row.color}
+                strokeWidth={spotlightRow?.model.id === row.model.id ? 3 : 2}
+                strokeLinejoin="round"
+              />
               {pts.map((p) => (
-                <circle key={p.sub} cx={p.x} cy={p.y} r={3.5} fill={row.color} stroke="#fff" strokeWidth={1}>
+                <circle
+                  key={p.sub}
+                  cx={p.x}
+                  cy={p.y}
+                  r={spotlightRow?.model.id === row.model.id ? 4.5 : 3.5}
+                  fill={row.color}
+                  stroke="#fff"
+                  strokeWidth={1.2}
+                >
                   <title>
                     {row.model.label} · {p.sub}: {p.v.toFixed(2)}
                   </title>
@@ -1792,125 +1989,42 @@ const DocTypeChart = ({
         })}
       </svg>
       <div className="pa-mini-legend">
-        {checkedRows.map((row) => (
-          <span key={row.model.id} className="pa-dg-leg-item">
-            <span className="pa-dot" style={{ background: row.color }} />
-            {shortModelLabel(row.model)}
-          </span>
-        ))}
-      </div>
-    </>
-  );
-};
-
-const DisagreeRangeChart = ({
-  items,
-  hovered,
-  onHover,
-  onSelectInspectable,
-}: {
-  readonly items: ReadonlyArray<DisagreePageItem>;
-  readonly hovered: DisagreePageItem | null;
-  readonly onHover: (item: DisagreePageItem | null) => void;
-  readonly onSelectInspectable: (item: DisagreePageItem) => void;
-}) => {
-  const W = 980;
-  const H = 220;
-  const m = { l: 38, r: 16, t: 16, b: 28 };
-  const sy = (v: number) => m.t + ((10 - v) / 10) * (H - m.t - m.b);
-  const stepX = items.length > 1 ? (W - m.l - m.r) / (items.length - 1) : 0;
-  const sx = (i: number) => (items.length === 1 ? (m.l + W - m.r) / 2 : m.l + i * stepX);
-  const yTicks = [0, 2, 4, 6, 8, 10];
-
-  return (
-    <div className="pa-dg-chart-box">
-      <svg
-        className="pa-svg-chart pa-dg-svg"
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label="Where checked providers disagree across pages"
-        onMouseLeave={() => onHover(null)}
-      >
-        {yTicks.map((v) => (
-          <g key={v}>
-            <line className={v === 0 ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
-            <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
-              {v}
-            </text>
-          </g>
-        ))}
-        <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-          Pages ordered by score gap (widest disagreement on the left)
-        </text>
-        {items.map((item, i) => {
-          const cx = sx(i);
-          const isHov = hovered?.pageIdx === item.pageIdx;
-          const isInspectable = item.inspectableId !== null;
+        {checkedRows.map((row) => {
+          const isAct = spotlightRow?.model.id === row.model.id;
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: SVG chart column supports hover preview and click-to-inspect.
-            <g
-              key={item.pageIdx}
-              className={isInspectable ? "pa-dg-col is-clickable" : "pa-dg-col"}
-              tabIndex={isInspectable ? 0 : undefined}
-              role={isInspectable ? "button" : undefined}
-              aria-label={isInspectable ? `Inspect ${item.inspectableId} (${item.gap.toFixed(1)} pt score gap)` : undefined}
-              onMouseEnter={() => onHover(item)}
-              onFocus={() => onHover(item)}
-              onClick={() => isInspectable && onSelectInspectable(item)}
-              onKeyDown={(e) => {
-                if (isInspectable && (e.key === "Enter" || e.key === " ")) {
-                  e.preventDefault();
-                  onSelectInspectable(item);
-                }
-              }}
+            <button
+              key={row.model.id}
+              type="button"
+              className={`pa-leg-btn${isAct ? " is-active" : ""}`}
+              onClick={() => setSpotlightId(isAct ? null : row.model.id)}
             >
-              <rect x={cx - 8} y={m.t} width={16} height={H - m.t - m.b} fill={isHov ? "rgba(107,63,160,0.08)" : "transparent"} />
-              <line
-                x1={cx}
-                x2={cx}
-                y1={sy(item.max)}
-                y2={sy(item.min)}
-                stroke={isInspectable ? "#6b3fa0" : "#94a3b8"}
-                strokeWidth={isHov || isInspectable ? 2.5 : 1.5}
-                opacity={isHov ? 1 : 0.7}
-              />
-              {item.scores.map((s) => (
-                <circle
-                  key={s.modelId}
-                  cx={cx}
-                  cy={sy(s.score)}
-                  r={isHov ? 4.2 : 3}
-                  fill={s.color}
-                  stroke="#fff"
-                  strokeWidth={0.8}
-                />
-              ))}
-              {isInspectable && (
-                <circle cx={cx} cy={H - m.b + 9} r={3.5} fill="#6b3fa0">
-                  <title>Inspectable sample {item.inspectableId}: click to inspect outputs below</title>
-                </circle>
-              )}
-            </g>
+              <span className="pa-dot" style={{ background: row.color }} />
+              {shortModelLabel(row.model)}
+            </button>
           );
         })}
-      </svg>
-
-      {hovered && (
-        <div className="pa-dg-hover-strip" role="status">
-          <strong>{hovered.inspectableId ? `${hovered.inspectableId} (inspectable)` : `Page #${hovered.pageIdx + 1}`}</strong>
-          <span>
-            {hovered.subsetLabel} · {hovered.industryLabel} · Gap: <strong>{hovered.gap.toFixed(1)} pts</strong>
-          </span>
-          <span className="pa-dg-hover-scores">
-            {hovered.scores.map((s) => (
-              <span key={s.modelId} className="pa-dg-leg-item">
-                <span className="pa-dot" style={{ background: s.color }} />
-                {s.label}: {s.score.toFixed(1)}
-              </span>
-            ))}
-          </span>
+      </div>
+      {spotlightRow ? (
+        <div className="pa-chart-readout pa-dt-readout" role="status">
+          <div className="pa-readout-left">
+            <ProviderMark provider={spotlightRow.model.provider} size={15} />
+            <strong>{shortModelLabel(spotlightRow.model)}</strong>
+          </div>
+          <div className="pa-dt-scores">
+            {series.map((s) => {
+              const v = s.means.find((x) => x.modelId === spotlightRow.model.id)?.mean;
+              return (
+                <span key={s.subset.id} className="pa-dt-chip">
+                  <span>{shortSubsetLabel(s.subset)}</span>
+                  <strong>{v !== null && v !== undefined ? v.toFixed(2) : "-"}</strong>
+                </span>
+              );
+            })}
+          </div>
         </div>
+      ) : (
+        <div className="pa-chart-hint">Click any model above to isolate its curve and view exact scores.</div>
       )}
-    </div>
+    </>
   );
 };
