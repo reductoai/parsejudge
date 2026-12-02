@@ -585,6 +585,7 @@ export const ParseArena = () => {
       if (other) setModelB(other);
     }
     inspectorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    inspectorRef.current?.focus({ preventScroll: true });
   };
 
   const jumpToInspectPage = (id: string, bestId?: string, worstId?: string) => {
@@ -593,6 +594,7 @@ export const ParseArena = () => {
     if (bestId) setModelA(bestId);
     if (worstId && worstId !== bestId) setModelB(worstId);
     inspectorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    inspectorRef.current?.focus({ preventScroll: true });
   };
 
   const outA = currentSample?.outputs[modelA] ?? null;
@@ -1312,7 +1314,7 @@ export const ParseArena = () => {
 
                 {/* 5. Document-output inspection (placed below overview charts; clearly distinguished from 2,000-page ranking) */}
                 {samples.length > 0 && (
-                  <section className="pa-section" aria-labelledby="pa-inspect-h" ref={inspectorRef}>
+                  <section className="pa-section" aria-labelledby="pa-inspect-h" ref={inspectorRef} tabIndex={-1}>
                     <div className="pa-sec-head">
                       <div>
                         <h2 id="pa-inspect-h" className="pa-sec-title">
