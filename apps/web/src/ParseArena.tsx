@@ -450,7 +450,7 @@ export const ParseArena = () => {
     [h2hEligibleModels, h2hA],
   );
   const effectiveH2hB = useMemo(() => {
-    if (h2hEligibleModels.some((m) => m.id === h2hB) && h2hB !== effectiveH2hA) return h2hB;
+    if (h2hEligibleModels.some((m) => m.id === h2hB)) return h2hB;
     return h2hEligibleModels.find((m) => m.id !== effectiveH2hA)?.id ?? effectiveH2hA;
   }, [h2hEligibleModels, h2hB, effectiveH2hA]);
 
