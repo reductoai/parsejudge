@@ -654,24 +654,27 @@ export const ParseArena = () => {
           <section className="rp-card pa-esoteric-panel">
             <h1 className="pa-title">Esoteric PDFs</h1>
             <p className="pa-lede">
-              Unusual, community-submitted, and adversarial PDFs live separately from the 2,000-page ParseArena v3 dataset so
-              rankings on standard business documents stay comparable.
+              Hard, unusual, and edge-case PDFs benchmarked separately from standard business documents — coming soon. Have a
+              document that trips up parsers?
             </p>
             <div className="pa-esoteric-actions">
-              <button type="button" className="btn primary" onClick={() => setDatasetTab("standard")}>
-                <span className="btn-label">Back to standard 2,000-page dataset</span>
+              <a
+                className="btn primary"
+                href="mailto:srivibha@reducto.ai?subject=Submit%20an%20Esoteric%20PDF%20to%20ParseJudge&body=Document%20description%20%2F%20link%3A%0AWhat%20makes%20it%20hard%20to%20parse%3A%0A"
+              >
+                <span className="btn-label">Submit a PDF</span>
                 <Icon name="arrow-right" />
+              </a>
+              <button type="button" className="btn" onClick={() => setDatasetTab("standard")}>
+                <span className="btn-label">Back to standard dataset</span>
               </button>
-              <Go className="btn" to="/">
-                <span className="btn-label">Test your own documents</span>
-              </Go>
             </div>
           </section>
         ) : (
           <>
             <header className="pa-head">
               <div>
-                <h1 className="pa-title">ParseArena v3 — 2,000-page comparison</h1>
+                <h1 className="pa-title">Sample document comparison (2,000 pages)</h1>
                 <p className="pa-lede">
                   Filter {summary ? summary.models.length : 14} parsers and vision LLMs by industry and document type, then
                   inspect outputs side by side.
@@ -840,12 +843,12 @@ export const ParseArena = () => {
                             </th>
                             <th style={{ width: 36 }}>#</th>
                             <th>Model &amp; version</th>
-                            <th style={{ width: 210 }}>{isFiltered ? "Slice mean" : "Mean score (95% CI)"}</th>
-                            <th className="num">$/1k</th>
+                            <th style={{ width: 210 }}>Score (out of 10)</th>
+                            <th className="num">$/1k pages</th>
                             <th className="num">Median</th>
                             <th className="num">≥ 9.5</th>
                             <th className="num">&lt; 7.0</th>
-                            <th className="num">Coverage</th>
+                            <th className="num">Pages</th>
                             <th className="num">Parsed</th>
                             <th style={{ width: 88 }} />
                           </tr>
