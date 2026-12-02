@@ -334,6 +334,9 @@ def main() -> None:
         for sid, sm in sample_meta.items():
             if sm["subset"] != sub or sid not in per_sample_mean:
                 continue
+            # Exclude court-filing pools (recap*) from public fixtures to avoid exposing personal/claimant PII
+            if (sm.get("sourcePool") or "").lower().startswith("recap"):
+                continue
             sc_map = per_sample_mean[sid]
             vals = list(sc_map.values())
             spread = max(vals) - min(vals)

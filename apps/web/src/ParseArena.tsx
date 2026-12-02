@@ -105,12 +105,12 @@ const preprocessParserMarkdown = (md: string) =>
     .replace(/<checked\s*\/?>/gi, "☑ ")
     .replace(/<unchecked\s*\/?>/gi, "☐ ")
     .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]*\)/g, (_, alt: string) =>
-      alt.trim() ? `*[Figure: ${alt.trim()}]*` : "*[Figure]*",
+      alt.trim() ? `[Figure: ${alt.trim()}]` : "[Figure]",
     )
     .replace(/<img\b[^>]*>/gi, (tag) => {
       const m = /\balt=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
       const alt = (m?.[1] ?? m?.[2] ?? "").trim();
-      return alt ? `*[Figure: ${alt}]*` : "*[Figure]*";
+      return alt ? `[Figure: ${alt}]` : "[Figure]";
     });
 
 const RenderedMarkdown = ({ md }: { readonly md: string }) => {
