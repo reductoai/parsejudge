@@ -22,12 +22,13 @@ def resolve_samples_jsonl(run_dir: Path, model_id: str, model_cfg: dict[str, Any
     local = run_dir / model_id / "samples.jsonl"
     if local.exists():
         return local
-    cached = cache_dir / f"{model_id}.samples.jsonl"
-    if cached.exists():
-        return cached
     reused = model_cfg.get("reused_from")
     if not reused:
         raise FileNotFoundError(f"Missing {local} and no reused_from in results.json")
+    cache_key = reused.replace("/", "__")
+    cached = cache_dir / f"{cache_key}.samples.jsonl"
+    if cached.exists():
+        return cached
     for tier in ("reported", "scratch"):
         uri = f"{S3_EVALRUNS}/{tier}/{reused}/samples.jsonl"
         res = subprocess.run(["aws", "s3", "cp", uri, str(cached), "--region", "us-west-2", "--quiet"])
