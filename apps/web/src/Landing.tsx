@@ -591,7 +591,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
                   <span className="pa-badge">2,000 pages</span>
                 </div>
                 <p className="su-ex-desc">
-                  12 document parsers &amp; VLMs compared across tables, charts, handwriting, equations, and noisy scans in 7
+                  14 document parsers &amp; VLMs compared across tables, charts, handwriting, equations, and noisy scans in 7
                   industries.
                 </p>
               </div>

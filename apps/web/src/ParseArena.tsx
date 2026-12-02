@@ -104,9 +104,14 @@ const preprocessParserMarkdown = (md: string) =>
   md
     .replace(/<checked\s*\/?>/gi, "☑ ")
     .replace(/<unchecked\s*\/?>/gi, "☐ ")
-    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]+\)/g, (_, alt: string) =>
+    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]*\)/g, (_, alt: string) =>
       alt.trim() ? `*[Figure: ${alt.trim()}]*` : "*[Figure]*",
-    );
+    )
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      const m = /\balt=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
+      const alt = (m?.[1] ?? m?.[2] ?? "").trim();
+      return alt ? `*[Figure: ${alt}]*` : "*[Figure]*";
+    });
 
 const RenderedMarkdown = ({ md }: { readonly md: string }) => {
   const html = useMemo(
@@ -237,9 +242,9 @@ export const ParseArena = () => {
             <div className="pa-eyebrow">Example Dataset · ParseArena</div>
             <h1 className="pa-title">ParseArena: 2,000-page parser comparison</h1>
             <p className="pa-lede">
-              Explore how 12 document parsers and vision LLMs perform on 2,000 single-page PDFs across 6 document types and 7
-              industries, scored blind 1–10 by GPT-6 Astra (medium reasoning, 3 repeats). Inspect the outputs below, then test
-              your own documents.
+              Explore how {summary ? summary.models.length : 14} document parsers and vision LLMs perform on 2,000 single-page
+              PDFs across 6 document types and 7 industries, scored blind 1–10 by GPT-6 Astra (medium reasoning, 3 repeats).
+              Inspect the outputs below, then test your own documents.
             </p>
             {summary && (
               <div className="pa-meta-strip">

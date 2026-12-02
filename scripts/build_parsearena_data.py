@@ -15,6 +15,26 @@ from typing import Any
 from PIL import Image
 
 S3_PNG_PREFIX = "s3://reducto-shared-ml-workspace/evalkit/eval_datasets/parse/parsearena_20261026/rendered_pages_200dpi"
+S3_EVALRUNS = "s3://reducto-shared-ml-workspace/evalkit/evalruns"
+
+
+def resolve_samples_jsonl(run_dir: Path, model_id: str, model_cfg: dict[str, Any], cache_dir: Path) -> Path:
+    local = run_dir / model_id / "samples.jsonl"
+    if local.exists():
+        return local
+    cached = cache_dir / f"{model_id}.samples.jsonl"
+    if cached.exists():
+        return cached
+    reused = model_cfg.get("reused_from")
+    if not reused:
+        raise FileNotFoundError(f"Missing {local} and no reused_from in results.json")
+    for tier in ("reported", "scratch"):
+        uri = f"{S3_EVALRUNS}/{tier}/{reused}/samples.jsonl"
+        res = subprocess.run(["aws", "s3", "cp", uri, str(cached), "--region", "us-west-2", "--quiet"])
+        if res.returncode == 0 and cached.exists():
+            return cached
+    raise FileNotFoundError(f"Could not fetch samples.jsonl for {model_id} ({reused}) from S3")
+
 
 MODEL_META: dict[str, dict[str, Any]] = {
     "reducto-r1": {
@@ -165,9 +185,9 @@ INDUSTRY_LABELS: dict[str, str] = {
 }
 
 
-def load_sample_metadata(run_dir: Path, ref_model: str) -> dict[str, dict[str, Any]]:
+def load_sample_metadata(samples_path: Path) -> dict[str, dict[str, Any]]:
     meta: dict[str, dict[str, Any]] = {}
-    with (run_dir / ref_model / "samples.jsonl").open() as f:
+    with samples_path.open() as f:
         for line in f:
             row = json.loads(line)
             sid = row["sample_id"]
@@ -205,7 +225,10 @@ def main() -> None:
     )
 
     ref_model = next(m for m in model_ids if results["models"][m]["ok"] == results["samples"])
-    sample_meta = load_sample_metadata(args.run_dir, ref_model)
+    cache_dir = Path("/tmp/parsearena_samples_cache")
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    sample_paths = {m: resolve_samples_jsonl(args.run_dir, m, results["models"][m], cache_dir) for m in model_ids}
+    sample_meta = load_sample_metadata(sample_paths[ref_model])
 
     # Parse all 6,000 judge rows (2,000 samples x 3 repeats)
     per_sample_repeats: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
@@ -338,7 +361,7 @@ def main() -> None:
     selected_set = set(selected_ids)
     outputs_by_sample: dict[str, dict[str, Any]] = {sid: {} for sid in selected_ids}
     for m in model_ids:
-        with (args.run_dir / m / "samples.jsonl").open() as f:
+        with sample_paths[m].open() as f:
             for line in f:
                 row = json.loads(line)
                 sid = row["sample_id"]
@@ -404,10 +427,10 @@ def main() -> None:
         "evaluation": results["evaluation"],
         "dataset": results["dataset"],
         "datasetName": "ParseArena",
-        "datasetVersion": results["dataset_version"],
+        "datasetVersion": results.get("dataset_version") or results["dataset"].split("@")[-1],
         "samples": results["samples"],
         "inspectableSamples": len(samples_payload),
-        "finishedAt": results["finished_at"],
+        "finishedAt": results.get("finished_at") or results.get("started_at"),
         "judge": {
             "type": results["judge"]["type"],
             "model": results["judge"]["model"],
