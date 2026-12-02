@@ -555,9 +555,10 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       )}
       <div className="page su-page">
         <div className="su-head">
-          <h1 className="su-hero">Vendor-agnostic comparison of document parsers.</h1>
+          <h1 className="su-hero">Benchmark document parsers side by side.</h1>
           <p className="su-lede">
-            ParseJudge was built because most parsing benchmarks are biased to the vendor that made them. This one you can verify.
+            Compare how leading document parsers and vision LLMs handle real PDFs, tables, and scans. Explore 2,000 pre-scored
+            pages immediately, or upload your own documents for a blind, open-source evaluation.
           </p>
           <div className="su-actions">
             <Go className="btn" to="/methodology">
