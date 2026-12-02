@@ -1381,7 +1381,7 @@ export const ParseArena = () => {
                           })}
                         </div>
 
-                        <div className="pa-inspector-grid">
+                        <div className="pa-panes pa-inspector-grid">
                           <div className="pa-pane">
                             <div className="pa-pane-head">
                               <strong>{currentSample.id}</strong>
