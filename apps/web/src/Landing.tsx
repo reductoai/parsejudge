@@ -8,6 +8,45 @@ import { SignIn } from "./SignIn.tsx";
 
 const MAX_PAGES_PER_RUN = 1000;
 
+interface SampleDocument {
+  readonly id: string;
+  readonly filename: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly pages: number;
+}
+
+const SAMPLE_DOCUMENTS: ReadonlyArray<SampleDocument> = [
+  {
+    id: "healthcare-parse",
+    filename: "healthcare-parse.pdf",
+    title: "Casualty care card",
+    detail: "Handwriting, checkboxes & diagrams",
+    pages: 2,
+  },
+  {
+    id: "brokerage-statement",
+    filename: "brokerage-statement.pdf",
+    title: "Brokerage statement",
+    detail: "Multi-table holdings & pie chart",
+    pages: 3,
+  },
+  {
+    id: "financial-update",
+    filename: "financial-update.pdf",
+    title: "Actuarial loss report",
+    detail: "Sparse triangle tables & footnotes",
+    pages: 3,
+  },
+  {
+    id: "redlined-regulation",
+    filename: "redlined-regulation.pdf",
+    title: "Redlined regulation",
+    detail: "Inline strikethroughs & insertions",
+    pages: 8,
+  },
+];
+
 /** A PDF's page count, read in the browser so an oversized file is refused before it uploads. Undefined when unknown. */
 const countPages = async (file: File): Promise<number | undefined> => {
   if (!file.name.toLowerCase().endsWith(".pdf")) return undefined;
@@ -333,6 +372,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [pending, setPending] = useState<ReadonlyArray<File> | null>(null);
   const [keyMenu, setKeyMenu] = useState<{ provider: string; anchor: HTMLElement; then: () => void } | null>(null);
   const [over, setOver] = useState(false);
+  const [loadingSample, setLoadingSample] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadedPending = useRef(false);
   // Set by the sign-in link page: the files uploaded and presets chosen before sign-in.
@@ -430,13 +470,33 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
     return out.flat();
   };
 
-  const add = async (files: FileList | null) => {
-    const list = await expand(Array.from(files ?? []));
+  const addFiles = async (files: ReadonlyArray<File>) => {
+    const list = await expand(files);
     if (list.length === 0) return;
     if (currentUser() === null) {
       uploadedPending.current = false;
       setPending(list);
     } else upload(list);
+  };
+
+  const add = async (files: FileList | null) => addFiles(Array.from(files ?? []));
+
+  const addSample = async (sample: SampleDocument) => {
+    if (loadingSample !== null) return;
+    if (uploads.some((u) => u.name === sample.filename && u.error === undefined)) return;
+    setLoadingSample(sample.id);
+    setError(null);
+    try {
+      const response = await fetch(`/samples/${encodeURIComponent(sample.filename)}`);
+      if (!response.ok) throw new Error(`Could not load sample (${response.status})`);
+      const blob = await response.blob();
+      const file = new File([blob], sample.filename, { type: "application/pdf" });
+      await addFiles([file]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingSample(null);
+    }
   };
 
   const ready = uploads.filter((u) => u.documentId !== undefined);
@@ -637,6 +697,41 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
                 accept=".pdf,.docx,.pptx,.zip"
                 onChange={(e) => add(e.target.files)}
               />
+              <div className="sample-docs">
+                <div className="sample-docs-label">Or try a sample document</div>
+                <div className="sample-grid">
+                  {SAMPLE_DOCUMENTS.map((sample) => {
+                    const added = uploads.some((u) => u.name === sample.filename && u.error === undefined);
+                    const loading = loadingSample === sample.id;
+                    return (
+                      <button
+                        key={sample.id}
+                        type="button"
+                        className={`sample-card${added ? " is-added" : ""}`}
+                        disabled={added || loadingSample !== null}
+                        onClick={() => addSample(sample)}
+                      >
+                        <span className="sample-card-top">
+                          <span>{sample.title}</span>
+                          <span className="sample-card-meta">
+                            {loading ? (
+                              "Loading…"
+                            ) : added ? (
+                              <>
+                                <Icon name="check" />
+                                Added
+                              </>
+                            ) : (
+                              plural(sample.pages, "page")
+                            )}
+                          </span>
+                        </span>
+                        <span className="sample-card-detail">{sample.detail}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               {uploads.length > 0 && (
                 // biome-ignore lint/a11y/noStaticElementInteractions: more files can be dropped onto the list.
                 <div

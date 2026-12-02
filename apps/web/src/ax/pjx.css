@@ -2332,6 +2332,76 @@
   font-size: 11.5px;
   color: var(--text-tertiary);
 }
+.pjx .sample-docs {
+  margin-top: 12px;
+}
+.pjx .sample-docs-label {
+  font-size: 11.5px;
+  color: var(--text-tertiary);
+  margin-bottom: 6px;
+}
+.pjx .sample-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .pjx .sample-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.pjx .sample-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 0.5px solid var(--grey-200);
+  border-radius: 8px;
+  background: white;
+  text-align: left;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-quick) var(--ease-standard),
+    background var(--dur-quick) var(--ease-standard);
+}
+.pjx .sample-card:hover:not(:disabled) {
+  border-color: var(--grey-400);
+  background: var(--grey-50);
+}
+.pjx .sample-card.is-added {
+  border-color: var(--grey-300);
+  background: var(--grey-50);
+}
+.pjx .sample-card:disabled {
+  cursor: default;
+}
+.pjx .sample-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.pjx .sample-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.pjx .sample-card.is-added .sample-card-meta {
+  color: var(--pine-600);
+}
+.pjx .sample-card-detail {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
 .pjx .set-files {
   display: flex;
   flex-direction: column;
