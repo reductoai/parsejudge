@@ -54,9 +54,11 @@ export const Shell = ({
 export const SiteBar = ({
   user,
   active,
+  minimal,
 }: {
   readonly user?: string | null;
   readonly active?: "runs" | "examples" | "methodology";
+  readonly minimal?: boolean;
 }) => (
   <div className="topbar site-bar">
     <div className="site-bar-in">
@@ -64,20 +66,24 @@ export const SiteBar = ({
         Parse Judge
       </Go>
       <nav className="site-nav">
-        {user && (
+        {!minimal && user && (
           <Go to="/runs" className={active === "runs" ? "is-strong" : undefined}>
             Runs
           </Go>
         )}
-        <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
-          Examples
-        </Go>
-        <Go to="/methodology" className={active === "methodology" ? "is-strong" : undefined}>
-          Methodology
-        </Go>
-        <a className="site-src" href="https://github.com/reductoai/parsejudge" target="_blank" rel="noopener">
-          Source
-        </a>
+        {!minimal && (
+          <>
+            <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
+              Examples
+            </Go>
+            <Go to="/methodology" className={active === "methodology" ? "is-strong" : undefined}>
+              Methodology
+            </Go>
+            <a className="site-src" href="https://github.com/reductoai/parsejudge" target="_blank" rel="noopener">
+              Source
+            </a>
+          </>
+        )}
         {user ? (
           <Go className="is-strong site-user" to="/account">
             {user}

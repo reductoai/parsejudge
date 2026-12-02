@@ -2576,38 +2576,64 @@
   color: var(--text-secondary);
   text-wrap: pretty;
 }
-.pjx .su-proof {
+.pjx .su-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
-  margin-top: 28px;
-  font-size: 13px;
+  gap: 10px;
+  margin-top: 24px;
+}
+.pjx .su-actions .btn {
+  height: 36px;
+  padding: 0 14px;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.pjx .su-actions .btn svg {
+  width: 15px;
+  height: 15px;
+}
+.pjx .su-why {
+  padding: 32px 0 36px;
+  border-top: 0.5px solid var(--grey-200);
+}
+.pjx .su-why-title {
+  font: 400 22px / 1.25 var(--font-sans);
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0;
+}
+.pjx .su-why-lede {
+  max-width: 600px;
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.pjx .su-why-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pjx .su-why-list li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--text-primary);
 }
-.pjx .su-proof span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-.pjx .su-proof svg {
-  width: 13px;
-  height: 13px;
+.pjx .su-why-list svg {
+  width: 14px;
+  height: 14px;
   stroke-width: 1.75;
   color: var(--icon-rest);
   flex-shrink: 0;
-}
-.pjx .su-proof-link {
-  color: var(--text-primary);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  text-decoration-color: var(--grey-400);
-}
-.pjx .su-proof-link:hover {
-  color: var(--text-primary);
-  text-decoration-color: var(--grey-950);
 }
 
 .pjx .su-sec {
@@ -5392,30 +5418,6 @@
   }
   .pjx .site-nav .site-user {
     min-width: 0;
-  }
-
-  .pjx .su-proof {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .pjx .su-proof-link {
-    order: -1;
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 44px;
-    margin-bottom: 10px;
-    border-radius: 8px;
-    background: var(--grey-950);
-    color: white;
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-  }
-  .pjx .su-proof-link:hover {
-    background: var(--grey-800);
-    color: white;
   }
 
   .pjx .pv-row {
