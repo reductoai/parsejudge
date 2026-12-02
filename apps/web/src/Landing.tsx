@@ -61,6 +61,8 @@ const SAMPLE_DOCUMENTS: ReadonlyArray<SampleDocument> = [
   },
 ];
 
+const SAMPLE_FILENAMES = new Set(SAMPLE_DOCUMENTS.map((s) => s.filename));
+
 const SampleModal = ({
   addedNames,
   loadingId,
@@ -133,7 +135,7 @@ const SampleModal = ({
                         ) : added ? (
                           <>
                             <Icon name="check" />
-                            Added
+                            Selected
                           </>
                         ) : (
                           plural(sample.pages, "page")
@@ -596,6 +598,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       if (!response.ok) throw new Error(`Could not load sample (${response.status})`);
       const blob = await response.blob();
       const file = new File([blob], sample.filename, { type: "application/pdf" });
+      setUploads((u) => u.filter((x) => !SAMPLE_FILENAMES.has(x.name)));
       setSamplesOpen(false);
       await addFiles([file]);
     } catch (e) {
