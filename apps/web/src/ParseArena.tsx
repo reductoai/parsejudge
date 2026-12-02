@@ -444,11 +444,21 @@ export const ParseArena = () => {
     return out;
   }, [pagesData, checkedRows, activePages]);
 
-  // Direct 2-provider H2H calculation (works for any two models on activePages)
+  const h2hEligibleModels = useMemo(() => rankedRows.map((r) => r.model), [rankedRows]);
+  const effectiveH2hA = useMemo(
+    () => (h2hEligibleModels.some((m) => m.id === h2hA) ? h2hA : (h2hEligibleModels[0]?.id ?? "")),
+    [h2hEligibleModels, h2hA],
+  );
+  const effectiveH2hB = useMemo(() => {
+    if (h2hEligibleModels.some((m) => m.id === h2hB) && h2hB !== effectiveH2hA) return h2hB;
+    return h2hEligibleModels.find((m) => m.id !== effectiveH2hA)?.id ?? effectiveH2hA;
+  }, [h2hEligibleModels, h2hB, effectiveH2hA]);
+
+  // Direct 2-provider H2H calculation (respecting active model type and slice filters)
   const directH2H = useMemo(() => {
-    if (!pagesData || !h2hA || !h2hB || h2hA === h2hB) return null;
-    const ia = modelIdxById.get(h2hA);
-    const ib = modelIdxById.get(h2hB);
+    if (!pagesData || !effectiveH2hA || !effectiveH2hB || effectiveH2hA === effectiveH2hB) return null;
+    const ia = modelIdxById.get(effectiveH2hA);
+    const ib = modelIdxById.get(effectiveH2hB);
     if (ia === undefined || ib === undefined) return null;
     let wins = 0;
     let ties = 0;
@@ -465,7 +475,7 @@ export const ParseArena = () => {
     }
     const total = wins + ties + losses;
     return { wins, ties, losses, total, meanDiff: total > 0 ? diffSum / total : 0 };
-  }, [pagesData, h2hA, h2hB, modelIdxById, activePages]);
+  }, [pagesData, effectiveH2hA, effectiveH2hB, modelIdxById, activePages]);
 
   // Per-document-type scores for checked models (respecting industryFilter)
   const docTypeSeries = useMemo(() => {
@@ -1038,10 +1048,10 @@ export const ParseArena = () => {
                       <select
                         className="pa-select"
                         aria-label="First model for head-to-head comparison"
-                        value={h2hA}
+                        value={effectiveH2hA}
                         onChange={(e) => setH2hA(e.target.value)}
                       >
-                        {summary.models.map((m) => (
+                        {h2hEligibleModels.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.label}
                           </option>
@@ -1051,10 +1061,10 @@ export const ParseArena = () => {
                       <select
                         className="pa-select"
                         aria-label="Second model for head-to-head comparison"
-                        value={h2hB}
+                        value={effectiveH2hB}
                         onChange={(e) => setH2hB(e.target.value)}
                       >
-                        {summary.models.map((m) => (
+                        {h2hEligibleModels.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.label}
                           </option>
