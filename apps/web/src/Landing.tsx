@@ -61,15 +61,13 @@ const SAMPLE_DOCUMENTS: ReadonlyArray<SampleDocument> = [
   },
 ];
 
-const SAMPLE_FILENAMES = new Set(SAMPLE_DOCUMENTS.map((s) => s.filename));
-
 const SampleModal = ({
-  addedNames,
+  selectedIds,
   loadingId,
   onPick,
   onClose,
 }: {
-  readonly addedNames: ReadonlySet<string>;
+  readonly selectedIds: ReadonlySet<string>;
   readonly loadingId: string | null;
   readonly onPick: (sample: SampleDocument) => void;
   readonly onClose: () => void;
@@ -111,7 +109,7 @@ const SampleModal = ({
           </div>
           <div className="sm-grid">
             {visible.map((sample) => {
-              const added = addedNames.has(sample.filename);
+              const added = selectedIds.has(sample.id);
               const loading = loadingId === sample.id;
               return (
                 <button
@@ -189,6 +187,7 @@ interface Upload {
   readonly id: string;
   readonly name: string;
   readonly format: string;
+  readonly sampleId?: string;
   readonly documentId?: string;
   readonly pageCount?: number;
   /** Counted in the browser before upload, for PDFs. */
@@ -475,7 +474,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [filesOpen, setFilesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [pending, setPending] = useState<ReadonlyArray<File> | null>(null);
+  const [pending, setPending] = useState<{ readonly files: ReadonlyArray<File>; readonly sampleId?: string } | null>(null);
   const [keyMenu, setKeyMenu] = useState<{ provider: string; anchor: HTMLElement; then: () => void } | null>(null);
   const [over, setOver] = useState(false);
   const [samplesOpen, setSamplesOpen] = useState(false);
@@ -531,12 +530,12 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       return next;
     });
 
-  const upload = (files: ReadonlyArray<File>) => {
+  const upload = (files: ReadonlyArray<File>, sampleId?: string) => {
     for (const file of files) {
       const format = (file.name.split(".").pop() ?? "").toUpperCase();
       const id = crypto.randomUUID();
       const patch = (next: Partial<Upload>) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, ...next } : x)));
-      setUploads((u) => [...u, { id, name: file.name, format }]);
+      setUploads((u) => [...u, { id, name: file.name, format, ...(sampleId ? { sampleId } : {}) }]);
       countPages(file).then(async (localPages) => {
         if (localPages !== undefined && localPages > MAX_PAGES_PER_RUN) {
           patch({
@@ -577,20 +576,20 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
     return out.flat();
   };
 
-  const addFiles = async (files: ReadonlyArray<File>) => {
+  const addFiles = async (files: ReadonlyArray<File>, sampleId?: string) => {
     const list = await expand(files);
     if (list.length === 0) return;
     if (currentUser() === null) {
       uploadedPending.current = false;
-      setPending(list);
-    } else upload(list);
+      setPending({ files: list, ...(sampleId ? { sampleId } : {}) });
+    } else upload(list, sampleId);
   };
 
   const add = async (files: FileList | null) => addFiles(Array.from(files ?? []));
 
   const addSample = async (sample: SampleDocument) => {
     if (loadingSample !== null) return;
-    if (uploads.some((u) => u.name === sample.filename && u.error === undefined)) return;
+    if (uploads.some((u) => u.sampleId === sample.id && u.error === undefined)) return;
     setLoadingSample(sample.id);
     setError(null);
     try {
@@ -598,9 +597,9 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       if (!response.ok) throw new Error(`Could not load sample (${response.status})`);
       const blob = await response.blob();
       const file = new File([blob], sample.filename, { type: "application/pdf" });
-      setUploads((u) => u.filter((x) => !SAMPLE_FILENAMES.has(x.name)));
+      setUploads((u) => u.filter((x) => x.sampleId === undefined));
       setSamplesOpen(false);
-      await addFiles([file]);
+      await addFiles([file], sample.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -636,7 +635,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
 
   const start = async () => {
     if (currentUser() === null) {
-      setPending([]);
+      setPending({ files: [] });
       return;
     }
     setStarting(true);
@@ -711,7 +710,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
           onEmail={async (email, turnstile) => {
             await auth.start(email, [...selected], turnstile);
             // A resend or a new address moves the files on the server; upload them only once.
-            if (!uploadedPending.current) upload(pending);
+            if (!uploadedPending.current) upload(pending.files, pending.sampleId);
             uploadedPending.current = true;
           }}
           onDone={() => setPending(null)}
@@ -720,7 +719,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       )}
       {samplesOpen && (
         <SampleModal
-          addedNames={new Set(uploads.filter((u) => u.error === undefined).map((u) => u.name))}
+          selectedIds={new Set(uploads.flatMap((u) => (u.error === undefined && u.sampleId ? [u.sampleId] : [])))}
           loadingId={loadingSample}
           onPick={addSample}
           onClose={() => setSamplesOpen(false)}
