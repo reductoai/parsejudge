@@ -158,7 +158,7 @@ export const ParseArena = () => {
   const inspectorRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    fetch("/parsearena/summary.json")
+    fetch("/parsearena-data/summary.json")
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<SummaryData>;
@@ -173,7 +173,7 @@ export const ParseArena = () => {
       })
       .catch((e) => setLoadError(String(e)));
 
-    fetch("/parsearena/samples.json")
+    fetch("/parsearena-data/samples.json")
       .then((r) => (r.ok ? (r.json() as Promise<ReadonlyArray<SamplePage>>) : []))
       .then((rows) => {
         setSamples(rows);

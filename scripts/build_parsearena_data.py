@@ -420,7 +420,7 @@ def main() -> None:
                 "visualCondition": sm["visualCondition"],
                 "sourcePool": sm["sourcePool"],
                 "sourceUrl": sm["sourceUrl"],
-                "image": f"/parsearena/pages/{sid}.webp",
+                "image": f"/parsearena-data/pages/{sid}.webp",
                 "scores": sc_means,
                 "repeats": sc_reps,
                 "outputs": outputs_by_sample[sid],
