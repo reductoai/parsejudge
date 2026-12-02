@@ -344,6 +344,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   useEffect(() => {
     sessionStorage.removeItem(DRAFT_KEY);
     if (draft === null) return;
+    setShowOwnFlow(true);
     setUploads(
       draft.documents.map((d) => ({
         id: d.documentId,
