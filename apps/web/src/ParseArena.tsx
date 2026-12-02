@@ -237,12 +237,12 @@ export const ParseArena = () => {
       <div className="pa-page">
         <header className="pa-head">
           <div>
-            <div className="pa-eyebrow">Leaderboard · ParseArena v3</div>
-            <h1 className="pa-title">ParseArena: 2,000-page parser comparison</h1>
+            <div className="pa-eyebrow">Example dataset · ParseArena v3</div>
+            <h1 className="pa-title">ParseArena v3: 2,000-page example comparison</h1>
             <p className="pa-lede">
-              Compare how {summary ? summary.models.length : 14} document parsers and vision LLMs perform on the same 2,000-page
-              public collection across 6 document types and 7 industries. Because parser rankings vary by document mix, use this
-              leaderboard as a starting point—inspect real outputs below, then test your own documents.
+              Explore an ongoing comparison of {summary ? summary.models.length : 14} document parsers and vision LLMs on the same
+              2,000-page public example dataset across 6 document types and 7 industries. Because parser rankings vary by document
+              mix, inspect the rankings and real side-by-side outputs below, then test your own documents.
             </p>
             {summary && (
               <div className="pa-meta-strip">
@@ -251,7 +251,7 @@ export const ParseArena = () => {
                 <span className="pa-pill">
                   Judge: {summary.judge.model} ({summary.judge.reasoningEffort}, {summary.judge.repeats}×)
                 </span>
-                <span className="pa-pill warn">Draft for ML review</span>
+                <span className="pa-pill">Ongoing reference dataset</span>
               </div>
             )}
           </div>
