@@ -63,7 +63,7 @@ export const SiteBar = ({
   <div className="topbar site-bar">
     <div className="site-bar-in">
       <Go className="site-brand" to="/">
-        Parse Judge
+        ParseJudge
       </Go>
       <nav className="site-nav">
         {!minimal && user && (

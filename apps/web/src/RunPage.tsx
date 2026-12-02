@@ -218,7 +218,7 @@ export const RunPage = ({ shareId, h2h }: { readonly shareId: string; readonly h
   const topbar = (
     <div className="topbar">
       <nav className="crumb tb-crumb" aria-label="Breadcrumb">
-        <Go to="/">Parse Judge</Go>
+        <Go to="/">ParseJudge</Go>
         <span className="sep">/</span>
         <span className="cur">{title}</span>
       </nav>

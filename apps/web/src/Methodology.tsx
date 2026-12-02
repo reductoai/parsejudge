@@ -54,7 +54,7 @@ export const Methodology = () => {
     <Shell topbar={<SiteBar user={currentUser()} active="methodology" />} label="Methodology">
       <div className="page md-page">
         <header className="article-head">
-          <h1>How Parse Judge scores document parsers</h1>
+          <h1>How ParseJudge scores document parsers</h1>
           <p>
             Run any set of parsers on your own documents. A vision model grades every output against the page image, without
             knowing which parser wrote it. This page explains how that works, what the scores mean, and where they stop being
@@ -92,7 +92,7 @@ export const Methodology = () => {
                 benchmark author's own system. Part of the score was about the exact files, not about reading them.
               </p>
               <p>
-                Parse Judge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick
+                ParseJudge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick
                 the providers, and every parser is graded by the same blind judge under the same rules. The prompt and the scoring
                 code are public, so anyone can check them or run them on their own machines.
               </p>
@@ -141,7 +141,7 @@ export const Methodology = () => {
                 </li>
                 <li>
                   <b>Parse.</b> Each parser runs once per page with fixed settings, and its raw response is saved. Latency runs
-                  from submit to result. Time spent waiting in Parse Judge's own queue is not counted. An error or timeout is a
+                  from submit to result. Time spent waiting in ParseJudge's own queue is not counted. An error or timeout is a
                   failed parse.
                 </li>
                 <li>

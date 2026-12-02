@@ -760,7 +760,7 @@ export const PageCompare = ({
       <header className="pc-header">
         <div className="flex" style={{ gap: 16, minWidth: 0 }}>
           <button type="button" className="plain" style={{ flexShrink: 0 }} onClick={() => navigate(`/r/${shareId}`)}>
-            Parse Judge
+            ParseJudge
           </button>
           <span style={{ color: "var(--faint)" }}>/</span>
           <DocPicker

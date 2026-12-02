@@ -13,24 +13,92 @@
   color: var(--text-primary);
 }
 
-.pjx .su-provider-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin: 20px 0 0;
-  padding: 10px 0;
+.pjx .su-providers-bar {
+  margin: 26px 0 0;
+  padding: 16px 0 18px;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.5;
+}
+
+.pjx .su-providers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.pjx .su-providers-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--text-secondary);
 }
 
-.pjx .su-provider-names strong {
-  font-weight: 600;
+.pjx .su-carousel {
+  overflow: hidden;
+  width: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.pjx .su-carousel-track {
+  display: flex;
+  width: max-content;
+  animation: su-marquee 34s linear infinite;
+}
+
+.pjx .su-carousel:hover .su-carousel-track {
+  animation-play-state: paused;
+}
+
+@keyframes su-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pjx .su-carousel-track {
+    animation: none;
+  }
+}
+
+.pjx .su-carousel-group {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-right: 28px;
+}
+
+.pjx .su-prov-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
   color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.pjx .su-prov-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.pjx .su-prov-mark svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .pjx .su-paths {
