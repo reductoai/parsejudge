@@ -1,4 +1,18 @@
 /* Skinny provider strip and visual two-path entry cards on the homepage. */
+.pjx .su-why-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #5e3a8c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pjx .su-why-link:hover {
+  color: var(--text-primary);
+}
+
 .pjx .su-provider-strip {
   display: flex;
   flex-wrap: wrap;

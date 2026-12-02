@@ -682,7 +682,7 @@ export const ParseArena = () => {
     return parts.length > 0 ? parts.join(" · ") : "All 2,000 pages";
   }, [industryFilter, subsetFilter, summary]);
 
-  // Price scatter points (only checked models that have a published $/1k price — never invent prices!)
+  // Price scatter points (only checked models that have a published $/1k price; never invent prices)
   const pricedChecked = useMemo(
     () => checkedRows.filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0),
     [checkedRows],
@@ -721,7 +721,7 @@ export const ParseArena = () => {
           <section className="rp-card pa-esoteric-panel">
             <h1 className="pa-title">Esoteric PDFs</h1>
             <p className="pa-lede">
-              Hard, unusual, and edge-case PDFs benchmarked separately from standard business documents — coming soon. Have a
+              Hard, unusual, and edge-case PDFs benchmarked separately from standard business documents (coming soon). Have a
               document that trips up parsers?
             </p>
             <div className="pa-esoteric-actions">
@@ -1185,7 +1185,7 @@ export const ParseArena = () => {
                                 if (row.model.id === col.model.id) {
                                   return (
                                     <td key={col.model.id} className="pa-h2h-diag">
-                                      —
+                                      -
                                     </td>
                                   );
                                 }
@@ -1380,7 +1380,7 @@ export const ParseArena = () => {
                           Inspect document outputs side by side
                         </h2>
                         <p className="pa-sec-sub">
-                          Representative sample pages from ParseArena v3—separate from the full 2,000-page dataset used for the
+                          Representative sample pages from ParseArena v3, separate from the full 2,000-page dataset used for the
                           rankings and charts above.
                         </p>
                       </div>
@@ -1887,7 +1887,7 @@ const DisagreeRangeChart = ({
               ))}
               {isInspectable && (
                 <circle cx={cx} cy={H - m.b + 9} r={3.5} fill="#6b3fa0">
-                  <title>Inspectable sample {item.inspectableId} — click to inspect outputs below</title>
+                  <title>Inspectable sample {item.inspectableId}: click to inspect outputs below</title>
                 </circle>
               )}
             </g>

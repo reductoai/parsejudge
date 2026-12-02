@@ -593,6 +593,9 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               <span>Your API keys: your docs are never leaked</span>
             </li>
           </ul>
+          <Go className="su-why-link" to="/methodology">
+            Read the full methodology →
+          </Go>
         </section>
 
         <div className="su-provider-strip">
@@ -672,7 +675,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
             <div className="su-path-content">
               <h2 className="su-path-title">See results on sample data</h2>
               <p className="su-path-desc">
-                Explore 2,000 pre-scored pages across 14 models — filter by industry and document type.
+                Explore 2,000 pre-scored pages across 14 models. Filter by industry and document type.
               </p>
               <Go className="btn su-path-btn" to="/parsearena">
                 <span className="btn-label">Begin</span>
