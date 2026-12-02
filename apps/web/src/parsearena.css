@@ -702,7 +702,135 @@
   margin-top: 20px;
 }
 
-/* Consistent filter bar (Industry × Document type × Model type) */
+/* ParseBench-style visible Industry & Document-type filter pills */
+.pjx .pa-filter-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--grey-200);
+  border-radius: 10px;
+  background: var(--grey-50);
+}
+
+.pjx .pa-pill-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pjx .pa-pill-row-label {
+  width: 68px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--grey-600);
+}
+
+.pjx .pa-pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.pjx .pa-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--grey-200);
+  background: #fff;
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.pjx .pa-filter-pill:hover {
+  border-color: var(--grey-400);
+}
+
+.pjx .pa-filter-pill.is-active {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #fff;
+}
+
+.pjx .pa-filter-pill.is-empty {
+  opacity: 0.45;
+}
+
+.pjx .pa-pill-cnt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.pjx .pa-filter-pill.is-active .pa-pill-cnt {
+  opacity: 0.8;
+}
+
+.pjx .pa-title-count {
+  margin-left: 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--grey-500);
+}
+
+.pjx .pa-reset-inline {
+  margin-left: 10px;
+}
+
+.pjx .pa-table-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pjx .pa-col-sort {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pjx .pa-col-sort:hover {
+  color: var(--text-primary);
+}
+
+.pjx .pa-col-sort.is-active {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.pjx .pa-table th.is-active-col {
+  background: rgba(107, 63, 160, 0.08);
+  color: var(--text-primary);
+}
+
+.pjx .pa-table td.is-active-col {
+  background: rgba(107, 63, 160, 0.04);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .pjx .pa-filter-bar {
   display: flex;
   flex-wrap: wrap;

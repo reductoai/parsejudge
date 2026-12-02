@@ -126,14 +126,6 @@ const SERIES_PALETTE = [
   "#475569", // slate
 ];
 
-const fmtDate = (d: string | null) => {
-  if (!d) return "–";
-  if (/^\d{8}$/.test(d)) return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-  return d;
-};
-
-const fmtPct = (v: number) => `${(v * 100).toFixed(1)}%`;
-
 const fmtPrice = (per1k: number | null) => {
   if (per1k === null) return "–";
   return `$${per1k < 10 ? Math.round(per1k * 100) / 100 : Math.round(per1k)}`;
@@ -194,6 +186,7 @@ interface ComputedModelRow {
   readonly slicePerfectRate: number;
   readonly sliceLowRate: number;
   readonly sliceCount: number;
+  readonly subsetMeans: Readonly<Record<string, number | null>>;
 }
 
 interface DisagreePageItem {
@@ -361,13 +354,85 @@ export const ParseArena = () => {
   const isFiltered = subsetFilter !== "all" || industryFilter !== "all";
   const activePageCount = pagesData ? activePages.length : (summary?.samples ?? 0);
 
-  // Compute full leaderboard rows on the active Industry × Document Type slice
+  // Dynamic page counts per industry (under current document type) and per document type (under current industry)
+  const industryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!summary) return counts;
+    if (!pagesData) {
+      for (const ind of summary.industries) counts.set(ind.id, ind.count);
+      return counts;
+    }
+    const subIdx = subsetFilter === "all" ? -1 : pagesData.subsetIds.indexOf(subsetFilter);
+    for (const r of pagesData.rows) {
+      if (subIdx !== -1 && r[0] !== subIdx) continue;
+      const id = pagesData.industryIds[r[1]];
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [summary, pagesData, subsetFilter]);
+
+  const subsetCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!summary) return counts;
+    if (!pagesData) {
+      for (const sub of summary.subsets) counts.set(sub.id, sub.count);
+      return counts;
+    }
+    const indIdx = industryFilter === "all" ? -1 : pagesData.industryIds.indexOf(industryFilter);
+    for (const r of pagesData.rows) {
+      if (indIdx !== -1 && r[1] !== indIdx) continue;
+      const id = pagesData.subsetIds[r[0]];
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [summary, pagesData, industryFilter]);
+
+  const industryAllCount = useMemo(() => {
+    if (!summary) return 0;
+    if (subsetFilter === "all") return summary.samples;
+    return summary.subsets.find((s) => s.id === subsetFilter)?.count ?? 0;
+  }, [summary, subsetFilter]);
+
+  const subsetAllCount = useMemo(() => {
+    if (!summary) return 0;
+    if (industryFilter === "all") return summary.samples;
+    return summary.industries.find((i) => i.id === industryFilter)?.count ?? 0;
+  }, [summary, industryFilter]);
+
+  // Compute full leaderboard rows on the active Industry × Document Type slice + per-doc-type column scores
   const rankedRows = useMemo<ReadonlyArray<ComputedModelRow>>(() => {
     if (!summary) return [];
     const base = summary.models.filter((m) => category === "all" || m.category === category);
+    const indIdx = pagesData && industryFilter !== "all" ? pagesData.industryIds.indexOf(industryFilter) : -1;
+    const industryRows = pagesData ? (indIdx === -1 ? pagesData.rows : pagesData.rows.filter((r) => r[1] === indIdx)) : [];
+
     const rows = base.map((m) => {
       const mi = modelIdxById.get(m.id) ?? 0;
       const color = colorById.get(m.id) ?? "#475569";
+
+      const subsetMeans: Record<string, number | null> = {};
+      if (!pagesData || indIdx === -1) {
+        for (const sub of summary.subsets) {
+          subsetMeans[sub.id] = m.bySubset[sub.id] ?? null;
+        }
+      } else {
+        for (let si = 0; si < summary.subsets.length; si++) {
+          const sub = summary.subsets[si];
+          if (!sub) continue;
+          let sum = 0;
+          let cnt = 0;
+          for (const r of industryRows) {
+            if (r[0] !== si) continue;
+            const v = r[2][mi];
+            if (v !== null && v !== undefined) {
+              sum += v;
+              cnt++;
+            }
+          }
+          subsetMeans[sub.id] = cnt > 0 ? sum / cnt : null;
+        }
+      }
+
       if (!pagesData || !isFiltered) {
         return {
           model: m,
@@ -378,6 +443,7 @@ export const ParseArena = () => {
           slicePerfectRate: m.perfectRate,
           sliceLowRate: m.lowRate,
           sliceCount: m.samples,
+          subsetMeans,
         };
       }
       const vals: number[] = [];
@@ -401,10 +467,11 @@ export const ParseArena = () => {
         slicePerfectRate: vals.length > 0 ? perfect / vals.length : 0,
         sliceLowRate: vals.length > 0 ? low / vals.length : 0,
         sliceCount: vals.length,
+        subsetMeans,
       };
     });
     return rows.sort((a, b) => b.sliceMean - a.sliceMean);
-  }, [summary, category, modelIdxById, colorById, pagesData, isFiltered, activePages]);
+  }, [summary, category, modelIdxById, colorById, pagesData, isFiltered, activePages, industryFilter]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -698,134 +765,147 @@ export const ParseArena = () => {
 
             {summary && (
               <>
-                {/* Consistent Industry × Document type × Model type filters */}
-                <section className="pa-filter-bar" aria-label="Filter results by industry, document type, and model class">
-                  <div className="pa-filter-group">
-                    <label className="pa-filter-label" htmlFor="paIndustry">
-                      Industry
-                    </label>
-                    <select
-                      id="paIndustry"
-                      className="pa-select"
-                      value={industryFilter}
-                      onChange={(e) => setIndustryFilter(e.target.value)}
-                    >
-                      <option value="all">All industries ({summary.samples.toLocaleString("en-US")})</option>
-                      {summary.industries.map((ind) => (
-                        <option key={ind.id} value={ind.id}>
-                          {ind.label} ({ind.count})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="pa-filter-group">
-                    <label className="pa-filter-label" htmlFor="paSubset">
-                      Document type
-                    </label>
-                    <select
-                      id="paSubset"
-                      className="pa-select"
-                      value={subsetFilter}
-                      onChange={(e) => setSubsetFilter(e.target.value)}
-                    >
-                      <option value="all">All document types ({summary.samples.toLocaleString("en-US")})</option>
-                      {summary.subsets.map((sub) => (
-                        <option key={sub.id} value={sub.id}>
-                          {sub.label} ({sub.count})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="pa-filter-group">
-                    <span className="pa-filter-label">Model type</span>
-                    <div className="pa-seg" role="tablist" aria-label="Model category">
-                      {(
-                        [
-                          ["all", "All models"],
-                          ["Parser", "Parsers"],
-                          ["VLM", "Vision LLMs"],
-                        ] as const
-                      ).map(([val, label]) => (
-                        <button
-                          key={val}
-                          type="button"
-                          role="tab"
-                          aria-selected={category === val}
-                          className={`pa-seg-btn${category === val ? " is-active" : ""}`}
-                          onClick={() => setCategory(val)}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                {/* ParseBench-style visible Industry & Document-type filter pills */}
+                <section className="pa-filter-stack" aria-label="Filter results by industry and document type">
+                  <div className="pa-pill-row">
+                    <span className="pa-pill-row-label">Industry</span>
+                    <div className="pa-pill-tabs" role="tablist" aria-label="Filter by industry">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={industryFilter === "all"}
+                        className={`pa-filter-pill${industryFilter === "all" ? " is-active" : ""}`}
+                        onClick={() => setIndustryFilter("all")}
+                      >
+                        All <span className="pa-pill-cnt">{industryAllCount.toLocaleString("en-US")}</span>
+                      </button>
+                      {summary.industries.map((ind) => {
+                        const cnt = industryCounts.get(ind.id) ?? 0;
+                        return (
+                          <button
+                            key={ind.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={industryFilter === ind.id}
+                            className={`pa-filter-pill${industryFilter === ind.id ? " is-active" : ""}${cnt === 0 ? " is-empty" : ""}`}
+                            onClick={() => setIndustryFilter(ind.id)}
+                          >
+                            {ind.label} <span className="pa-pill-cnt">{cnt}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  <div className="pa-filter-status">
-                    <span className="pa-pill">
-                      {activePageCount.toLocaleString("en-US")} pages · {activeSliceLabel}
-                    </span>
-                    {(isFiltered || category !== "all") && (
+                  <div className="pa-pill-row">
+                    <span className="pa-pill-row-label">Doc type</span>
+                    <div className="pa-pill-tabs" role="tablist" aria-label="Filter by document type">
                       <button
                         type="button"
-                        className="pa-link-btn"
-                        onClick={() => {
-                          setIndustryFilter("all");
-                          setSubsetFilter("all");
-                          setCategory("all");
-                        }}
+                        role="tab"
+                        aria-selected={subsetFilter === "all"}
+                        className={`pa-filter-pill${subsetFilter === "all" ? " is-active" : ""}`}
+                        onClick={() => setSubsetFilter("all")}
                       >
-                        Reset filters
+                        All types <span className="pa-pill-cnt">{subsetAllCount.toLocaleString("en-US")}</span>
                       </button>
-                    )}
+                      {summary.subsets.map((sub) => {
+                        const cnt = subsetCounts.get(sub.id) ?? 0;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            role="tab"
+                            aria-selected={subsetFilter === sub.id}
+                            className={`pa-filter-pill${subsetFilter === sub.id ? " is-active" : ""}${cnt === 0 ? " is-empty" : ""}`}
+                            onClick={() => setSubsetFilter(sub.id)}
+                          >
+                            {shortSubsetLabel(sub)} <span className="pa-pill-cnt">{cnt}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </section>
 
-                {/* 1. Overall Leaderboard with checkboxes controlling all graphs below */}
+                {/* 1. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
                 <section className="pa-section" aria-labelledby="pa-rankings-h">
                   <div className="pa-sec-head">
                     <div>
                       <h2 id="pa-rankings-h" className="pa-sec-title">
-                        Overall rankings
+                        {isFiltered ? `${activeSliceLabel} rankings` : "Overall rankings"}
+                        <span className="pa-title-count">{activePageCount.toLocaleString("en-US")} pages</span>
+                        {(isFiltered || category !== "all") && (
+                          <button
+                            type="button"
+                            className="pa-link-btn pa-reset-inline"
+                            onClick={() => {
+                              setIndustryFilter("all");
+                              setSubsetFilter("all");
+                              setCategory("all");
+                            }}
+                          >
+                            Reset
+                          </button>
+                        )}
                       </h2>
                       <p className="pa-sec-sub">
-                        Top 5 models are preselected for the comparison graphs below. Check or uncheck any model to update all
-                        charts at once.
+                        Click any industry, document type, or column header to re-rank. Check models to update charts below.
                       </p>
                     </div>
-                    <div className="pa-sel-controls">
-                      <span className="pa-sel-count">{checkedRows.length} selected for charts</span>
-                      <button
-                        type="button"
-                        className="pa-chip-btn"
-                        onClick={() => setSelectedIds(rankedRows.slice(0, 5).map((r) => r.model.id))}
-                      >
-                        Top 5
-                      </button>
-                      {category !== "VLM" && (
+                    <div className="pa-table-controls">
+                      <div className="pa-seg" role="tablist" aria-label="Model category">
+                        {(
+                          [
+                            ["all", "All models"],
+                            ["Parser", "Parsers"],
+                            ["VLM", "Vision LLMs"],
+                          ] as const
+                        ).map(([val, label]) => (
+                          <button
+                            key={val}
+                            type="button"
+                            role="tab"
+                            aria-selected={category === val}
+                            className={`pa-seg-btn${category === val ? " is-active" : ""}`}
+                            onClick={() => setCategory(val)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="pa-sel-controls">
                         <button
                           type="button"
                           className="pa-chip-btn"
-                          onClick={() =>
-                            setSelectedIds(
-                              rankedRows
-                                .filter((r) => r.model.category === "Parser")
-                                .slice(0, 5)
-                                .map((r) => r.model.id),
-                            )
-                          }
+                          onClick={() => setSelectedIds(rankedRows.slice(0, 5).map((r) => r.model.id))}
                         >
-                          Top 5 parsers
+                          Top 5
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="pa-chip-btn"
-                        onClick={() => setSelectedIds(rankedRows.map((r) => r.model.id))}
-                      >
-                        All ({rankedRows.length})
-                      </button>
+                        {category !== "VLM" && (
+                          <button
+                            type="button"
+                            className="pa-chip-btn"
+                            onClick={() =>
+                              setSelectedIds(
+                                rankedRows
+                                  .filter((r) => r.model.category === "Parser")
+                                  .slice(0, 5)
+                                  .map((r) => r.model.id),
+                              )
+                            }
+                          >
+                            Top 5 parsers
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="pa-chip-btn"
+                          onClick={() => setSelectedIds(rankedRows.map((r) => r.model.id))}
+                        >
+                          All ({rankedRows.length})
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -841,16 +921,31 @@ export const ParseArena = () => {
                             <th style={{ width: 38 }} aria-label="Compare in charts">
                               Chart
                             </th>
-                            <th style={{ width: 36 }}>#</th>
-                            <th>Model &amp; version</th>
-                            <th style={{ width: 210 }}>Score (out of 10)</th>
-                            <th className="num">$/1k pages</th>
-                            <th className="num">Median</th>
-                            <th className="num">≥ 9.5</th>
-                            <th className="num">&lt; 7.0</th>
-                            <th className="num">Pages</th>
-                            <th className="num">Parsed</th>
-                            <th style={{ width: 88 }} />
+                            <th style={{ width: 34 }}>#</th>
+                            <th>Model</th>
+                            <th style={{ width: 175 }}>
+                              <button
+                                type="button"
+                                className={`pa-col-sort${subsetFilter === "all" ? " is-active" : ""}`}
+                                onClick={() => setSubsetFilter("all")}
+                              >
+                                {subsetFilter === "all" ? "Score ↓" : "Selected ↓"}
+                              </button>
+                            </th>
+                            <th className="num">$/1k</th>
+                            {summary.subsets.map((sub) => (
+                              <th key={sub.id} className={`num${subsetFilter === sub.id ? " is-active-col" : ""}`}>
+                                <button
+                                  type="button"
+                                  className={`pa-col-sort${subsetFilter === sub.id ? " is-active" : ""}`}
+                                  onClick={() => setSubsetFilter(subsetFilter === sub.id ? "all" : sub.id)}
+                                >
+                                  {shortSubsetLabel(sub)}
+                                  {subsetFilter === sub.id ? " ↓" : ""}
+                                </button>
+                              </th>
+                            ))}
+                            <th style={{ width: 76 }} />
                           </tr>
                         </thead>
                         <tbody>
@@ -897,11 +992,6 @@ export const ParseArena = () => {
                                   <div className="pa-score-bar-wrap">
                                     <div className="pa-score-main">
                                       <span className="pa-score-num">{row.sliceMean.toFixed(2)}</span>
-                                      {!isFiltered && (
-                                        <span className="pa-ci">
-                                          [{m.ci95[0].toFixed(2)}–{m.ci95[1].toFixed(2)}]
-                                        </span>
-                                      )}
                                     </div>
                                     <div className="pa-bar-track">
                                       <div
@@ -915,13 +1005,14 @@ export const ParseArena = () => {
                                   </div>
                                 </td>
                                 <td className="num">{fmtPrice(m.listPricePer1k)}</td>
-                                <td className="num">{row.sliceMedian !== null ? row.sliceMedian.toFixed(1) : "–"}</td>
-                                <td className="num">{fmtPct(row.slicePerfectRate)}</td>
-                                <td className="num">{fmtPct(row.sliceLowRate)}</td>
-                                <td className="num">
-                                  {m.ok.toLocaleString("en-US")}/{m.samples.toLocaleString("en-US")}
-                                </td>
-                                <td className="num">{fmtDate(m.parseDate)}</td>
+                                {summary.subsets.map((sub) => {
+                                  const v = row.subsetMeans[sub.id];
+                                  return (
+                                    <td key={sub.id} className={`num${subsetFilter === sub.id ? " is-active-col" : ""}`}>
+                                      {v !== null && v !== undefined ? v.toFixed(2) : "–"}
+                                    </td>
+                                  );
+                                })}
                                 <td>
                                   <button type="button" className="pa-row-btn" onClick={() => jumpToInspectModel(m.id)}>
                                     Inspect
