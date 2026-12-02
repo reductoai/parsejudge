@@ -74,7 +74,7 @@ export const SiteBar = ({
         {!minimal && (
           <>
             <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
-              Examples
+              Leaderboard
             </Go>
             <Go to="/methodology" className={active === "methodology" ? "is-strong" : undefined}>
               Methodology

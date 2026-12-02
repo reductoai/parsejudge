@@ -104,9 +104,7 @@ const preprocessParserMarkdown = (md: string) =>
   md
     .replace(/<checked\s*\/?>/gi, "☑ ")
     .replace(/<unchecked\s*\/?>/gi, "☐ ")
-    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]*\)/g, (_, alt: string) =>
-      alt.trim() ? `[Figure: ${alt.trim()}]` : "[Figure]",
-    )
+    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]*\)/g, (_, alt: string) => (alt.trim() ? `[Figure: ${alt.trim()}]` : "[Figure]"))
     .replace(/<img\b[^>]*>/gi, (tag) => {
       const m = /\balt=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
       const alt = (m?.[1] ?? m?.[2] ?? "").trim();
@@ -239,17 +237,17 @@ export const ParseArena = () => {
       <div className="pa-page">
         <header className="pa-head">
           <div>
-            <div className="pa-eyebrow">Example Dataset · ParseArena</div>
+            <div className="pa-eyebrow">Leaderboard · ParseArena v3</div>
             <h1 className="pa-title">ParseArena: 2,000-page parser comparison</h1>
             <p className="pa-lede">
-              Explore how {summary ? summary.models.length : 14} document parsers and vision LLMs perform on 2,000 single-page
-              PDFs across 6 document types and 7 industries, scored blind 1–10 by GPT-6 Astra (medium reasoning, 3 repeats).
-              Inspect the outputs below, then test your own documents.
+              Compare how {summary ? summary.models.length : 14} document parsers and vision LLMs perform on the same 2,000-page
+              public collection across 6 document types and 7 industries. Because parser rankings vary by document mix, use this
+              leaderboard as a starting point—inspect real outputs below, then test your own documents.
             </p>
             {summary && (
               <div className="pa-meta-strip">
-                <span className="pa-pill">Dataset: {summary.dataset}</span>
-                <span className="pa-pill">Run: {summary.evaluation}</span>
+                <span className="pa-pill">Dataset: ParseArena v3 ({summary.dataset})</span>
+                <span className="pa-pill">Evaluated: {summary.finishedAt.slice(0, 10)}</span>
                 <span className="pa-pill">
                   Judge: {summary.judge.model} ({summary.judge.reasoningEffort}, {summary.judge.repeats}×)
                 </span>
@@ -266,6 +264,29 @@ export const ParseArena = () => {
             </Go>
           </div>
         </header>
+
+        {summary && (
+          <section className="pa-overview" aria-label="About this dataset and scoring">
+            <div className="pa-overview-item">
+              <strong>What was tested</strong>
+              <p>
+                {summary.samples.toLocaleString("en-US")} single-page public PDFs (1,242 source documents) spanning tables (810),
+                simple pages (400), charts (290), handwriting (215), equations/code (175), and noisy scans (110) across 7
+                industries. Pre-scored offline so all 2,000 pages are included beyond the 1,000-page upload limit; no private
+                customer files.
+              </p>
+            </div>
+            <div className="pa-overview-item">
+              <strong>How scoring works</strong>
+              <p>
+                Every page is judged blind 1–10 against its 200-DPI image by {summary.judge.model} (
+                {summary.judge.reasoningEffort} reasoning, {summary.judge.repeats} repeats; mean + 95% bootstrap CI). Failed
+                parses are scored as empty output and flagged below. Kept separate from live ParseJudge runs (
+                <code>compare-v4</code>, <code>gpt-6.1-sol</code>, 1×) so different judge models are never mixed.
+              </p>
+            </div>
+          </section>
+        )}
 
         {loadError && <p style={{ color: "var(--bad)", marginTop: 24 }}>Failed to load ParseArena data: {loadError}</p>}
         {!summary && !loadError && <p style={{ color: "var(--muted)", marginTop: 24 }}>Loading 2,000-page comparison…</p>}

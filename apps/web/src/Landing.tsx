@@ -5,7 +5,6 @@ import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
 import { BYOK_KEY, providerName, providerRank, shortName } from "./names.ts";
 import { navigate } from "./router.ts";
 import { SignIn } from "./SignIn.tsx";
-import "./parsearena.css";
 
 const MAX_PAGES_PER_RUN = 1000;
 
@@ -593,47 +592,6 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
           </ul>
         </section>
 
-        <section className="su-sec" aria-label="Example datasets">
-          <div>
-            <div className="su-sec-title">Example datasets</div>
-            <div className="su-sec-meta">
-              Explore scored comparisons and inspect real parser outputs before uploading your own documents.
-            </div>
-          </div>
-          <div className="su-examples-grid">
-            <Go className="su-example-card" to="/parsearena">
-              <div>
-                <div className="su-ex-top">
-                  <span className="su-ex-title">ParseArena</span>
-                  <span className="pa-badge">2,000 pages</span>
-                </div>
-                <p className="su-ex-desc">
-                  14 document parsers &amp; VLMs compared across tables, charts, handwriting, equations, and noisy scans in 7
-                  industries.
-                </p>
-              </div>
-              <div className="su-ex-foot">
-                <span className="su-ex-meta">Blind 1–10 · 3 repeats</span>
-                <span>Explore comparison →</span>
-              </div>
-            </Go>
-            <div className="su-example-card is-soon" aria-disabled="true">
-              <div>
-                <div className="su-ex-top">
-                  <span className="su-ex-title">10-K &amp; 10-Q filings</span>
-                  <span className="pa-badge">Coming soon</span>
-                </div>
-                <p className="su-ex-desc">
-                  Dense multi-column financial tables, footnotes, and SEC filing layouts scored with the same blind judge.
-                </p>
-              </div>
-              <div className="su-ex-foot">
-                <span className="su-ex-meta">Next example dataset</span>
-                <span style={{ color: "var(--grey-500)" }}>In preparation</span>
-              </div>
-            </div>
-          </div>
-        </section>
         <section className="su-sec">
           <div>
             <div className="su-sec-title">Documents</div>
