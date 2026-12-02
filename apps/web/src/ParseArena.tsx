@@ -832,20 +832,22 @@ export const ParseArena = () => {
                       >
                         Top 5
                       </button>
-                      <button
-                        type="button"
-                        className="pa-chip-btn"
-                        onClick={() =>
-                          setSelectedIds(
-                            summary.models
-                              .filter((m) => m.category === "Parser")
-                              .slice(0, 5)
-                              .map((m) => m.id),
-                          )
-                        }
-                      >
-                        Top 5 parsers
-                      </button>
+                      {category !== "vlm" && (
+                        <button
+                          type="button"
+                          className="pa-chip-btn"
+                          onClick={() =>
+                            setSelectedIds(
+                              rankedRows
+                                .filter((r) => r.model.category === "Parser")
+                                .slice(0, 5)
+                                .map((r) => r.model.id),
+                            )
+                          }
+                        >
+                          Top 5 parsers
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="pa-chip-btn"
