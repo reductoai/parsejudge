@@ -977,13 +977,17 @@ export const ParseArena = () => {
                             </div>
                           </div>
                         </div>
-                        {pricedChecked.length === 0 ? (
+                        {activePageCount === 0 ? (
+                          <div className="pa-chart-empty">
+                            No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
+                          </div>
+                        ) : pricedChecked.length === 0 ? (
                           <div className="pa-chart-empty">
                             None of the currently checked models have a fixed per-1,000-page list price (vision LLMs are billed
                             per token). Check a document parser above to plot Score vs. price.
                           </div>
                         ) : (
-                          <PriceScatterChart rows={pricedChecked} />
+                          <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
                         )}
                         {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
                           <div className="pa-chart-footnote">
