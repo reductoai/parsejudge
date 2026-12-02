@@ -637,8 +637,7 @@ export const ParseArena = () => {
             className={`pa-ds-tab${datasetTab === "standard" ? " is-active" : ""}`}
             onClick={() => setDatasetTab("standard")}
           >
-            Standard 2,000-page dataset
-            <span className="pa-ds-badge">ParseArena v3</span>
+            Standard dataset (2,000 pages)
           </button>
           <button
             type="button"
@@ -648,17 +647,15 @@ export const ParseArena = () => {
             onClick={() => setDatasetTab("esoteric")}
           >
             Esoteric PDFs
-            <span className="pa-ds-badge muted">Separate collection</span>
           </button>
         </div>
 
         {datasetTab === "esoteric" ? (
           <section className="rp-card pa-esoteric-panel">
-            <div className="pa-eyebrow">Community collection · Kept separate</div>
-            <h1 className="pa-title">Esoteric PDFs collection</h1>
+            <h1 className="pa-title">Esoteric PDFs</h1>
             <p className="pa-lede">
-              Unusual, community-submitted, and adversarial PDFs live separately from the enterprise ParseArena v3 reference
-              dataset so rankings on standard business documents stay clean and comparable.
+              Unusual, community-submitted, and adversarial PDFs live separately from the 2,000-page ParseArena v3 dataset so
+              rankings on standard business documents stay comparable.
             </p>
             <div className="pa-esoteric-actions">
               <button type="button" className="btn primary" onClick={() => setDatasetTab("standard")}>
@@ -674,30 +671,18 @@ export const ParseArena = () => {
           <>
             <header className="pa-head">
               <div>
-                <div className="pa-eyebrow">Example dataset · ParseArena v3</div>
-                <h1 className="pa-title">ParseArena v3: 2,000-page example comparison</h1>
+                <h1 className="pa-title">ParseArena v3 — 2,000-page comparison</h1>
                 <p className="pa-lede">
-                  Explore saved results comparing {summary ? summary.models.length : 14} document parsers and vision LLMs on the
-                  same 2,000-page public dataset across 6 document types and 7 industries—no upload or API keys needed. Check or
-                  uncheck models below to update all comparison charts at once.
+                  Filter {summary ? summary.models.length : 14} parsers and vision LLMs by industry and document type, then
+                  inspect outputs side by side.
                 </p>
-                {summary && (
-                  <div className="pa-meta-strip">
-                    <span className="pa-pill">Dataset: ParseArena v3 ({summary.dataset})</span>
-                    <span className="pa-pill">Evaluated: {summary.finishedAt.slice(0, 10)}</span>
-                    <span className="pa-pill">
-                      Judge: {summary.judge.model} ({summary.judge.reasoningEffort}, {summary.judge.repeats}×)
-                    </span>
-                    <span className="pa-pill">Ongoing reference leaderboard</span>
-                  </div>
-                )}
               </div>
               <div className="pa-head-actions">
                 <Go to="/" className="pa-cta">
                   Test your own documents →
                 </Go>
                 <Go to="/methodology" className="pa-cta pa-cta-secondary">
-                  Read methodology
+                  Methodology
                 </Go>
               </div>
             </header>
@@ -710,26 +695,6 @@ export const ParseArena = () => {
 
             {summary && (
               <>
-                <section className="pa-overview" aria-label="About this dataset and scoring">
-                  <div className="pa-overview-item">
-                    <strong>What was tested</strong>
-                    <p>
-                      {summary.samples.toLocaleString("en-US")} single-page public PDFs (1,242 source documents) spanning tables
-                      (810), text &amp; layouts (400), charts (290), handwriting (215), math/code/chem (175), and noisy scans
-                      (110) across 7 industries. Pre-scored offline beyond the 1,000-page upload limit; no private customer files.
-                    </p>
-                  </div>
-                  <div className="pa-overview-item">
-                    <strong>How scoring differs from live ParseJudge runs</strong>
-                    <p>
-                      Every page is judged blind 1–10 against its 200-DPI image by {summary.judge.model} (
-                      {summary.judge.reasoningEffort} reasoning, {summary.judge.repeats} repeats; mean + 95% bootstrap CI). Failed
-                      parses are scored as empty output and flagged below. Live ParseJudge runs on your own documents use{" "}
-                      <code>compare-v4</code> (<code>gpt-6.1-sol</code>, 1×)—kept separate so judge protocols are never mixed.
-                    </p>
-                  </div>
-                </section>
-
                 {/* Consistent Industry × Document type × Model type filters */}
                 <section className="pa-filter-bar" aria-label="Filter results by industry, document type, and model class">
                   <div className="pa-filter-group">

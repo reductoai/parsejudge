@@ -42,10 +42,10 @@
 
 .pjx .pa-head-actions {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding-top: 4px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
 }
 
 .pjx .pa-cta {
