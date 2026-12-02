@@ -532,7 +532,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               <span>Documents and pages are deleted 24 hours after the run. Results stay.</span>
             </div>
           )}
-          <SiteBar user={user} />
+          <SiteBar user={user} minimal />
         </>
       }
       label="Home"
@@ -551,29 +551,46 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       )}
       <div className="page su-page">
         <div className="su-head">
-          <h1 className="su-hero">Compare document parsers on your own documents.</h1>
+          <h1 className="su-hero">Vendor-agnostic comparison of document parsers.</h1>
           <p className="su-lede">
-            Every page is rendered to the same image and sent to each provider. A blind judge scores the outputs. The method and
-            code are open source.
+            Parse Judge was built because most parsing benchmarks are biased to the vendor that made them. This one you can
+            verify.
           </p>
-          <div className="su-proof">
-            <span>
-              <Icon name="check" />
-              Blind judging, provider names hidden
-            </span>
-            <span>
-              <Icon name="check" />
-              Judge prompt and scoring code are public
-            </span>
-            <span>
-              <Icon name="check" />
-              Every run is reproducible on your own hardware
-            </span>
-            <Go className="su-proof-link" to="/methodology">
-              Read the methodology
+          <div className="su-actions">
+            <Go className="btn" to="/methodology">
+              <Icon name="book-open" />
+              <span className="btn-label">Methodology</span>
             </Go>
+            <a className="btn" href="https://github.com/reductoai/parsejudge" target="_blank" rel="noopener">
+              <Icon name="github" />
+              <span className="btn-label">GitHub</span>
+            </a>
           </div>
         </div>
+
+        <section className="su-why" aria-labelledby="whyTitle">
+          <h2 className="su-why-title" id="whyTitle">
+            Why the methodology matters
+          </h2>
+          <p className="su-why-lede">
+            An open-source benchmark you can run on your own documents is the only way to truly compare how a parser will perform
+            for your business.
+          </p>
+          <ul className="su-why-list">
+            <li>
+              <Icon name="check" />
+              <span>Judge prompt and scoring code are public</span>
+            </li>
+            <li>
+              <Icon name="check" />
+              <span>Run it on your own documents to remove bias</span>
+            </li>
+            <li>
+              <Icon name="check" />
+              <span>Your API keys: your docs are never leaked</span>
+            </li>
+          </ul>
+        </section>
 
         <section className="su-sec">
           <div>
@@ -691,7 +708,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
         <section className="su-sec">
           <div>
             <div className="su-sec-title">Providers</div>
-            <div className="su-sec-meta">Each mode is scored on its own.</div>
+            <div className="su-sec-meta">Price per 1,000 pages.</div>
           </div>
           <div className="su-fields" id="providers">
             <div className="pv-group">
