@@ -833,7 +833,7 @@ export const ParseArena = () => {
                       >
                         Top 5
                       </button>
-                      {category !== "vlm" && (
+                      {category !== "VLM" && (
                         <button
                           type="button"
                           className="pa-chip-btn"
@@ -1790,7 +1790,11 @@ const DisagreeRangeChart = ({
             <g
               key={item.pageIdx}
               className={isInspectable ? "pa-dg-col is-clickable" : "pa-dg-col"}
+              tabIndex={isInspectable ? 0 : undefined}
+              role={isInspectable ? "button" : undefined}
+              aria-label={isInspectable ? `Inspect ${item.inspectableId} (${item.gap.toFixed(1)} pt score gap)` : undefined}
               onMouseEnter={() => onHover(item)}
+              onFocus={() => onHover(item)}
               onClick={() => isInspectable && onSelectInspectable(item)}
               onKeyDown={(e) => {
                 if (isInspectable && (e.key === "Enter" || e.key === " ")) {
