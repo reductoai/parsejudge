@@ -5,6 +5,7 @@ import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
 import { BYOK_KEY, providerName, providerRank, shortName } from "./names.ts";
 import { navigate } from "./router.ts";
 import { SignIn } from "./SignIn.tsx";
+import "./landing-paths.css";
 
 const MAX_PAGES_PER_RUN = 1000;
 
@@ -592,7 +593,47 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
           </ul>
         </section>
 
-        <section className="su-sec">
+        <section className="su-paths" aria-label="Choose how to start">
+          <div className="su-path-card">
+            <div>
+              <div className="su-path-kicker">Custom benchmark</div>
+              <h2 className="su-path-title">See results on your own data</h2>
+              <p className="su-path-desc">
+                Upload PDFs, DOCX, or PPTX, pick providers, and run a blind side-by-side evaluation on your documents.
+              </p>
+            </div>
+            <div className="su-path-foot">
+              <span className="su-path-meta">Up to {MAX_PAGES_PER_RUN.toLocaleString("en-US")} pages · your API keys</span>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => document.getElementById("own-documents")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              >
+                <span className="btn-label">Begin</span>
+                <Icon name="arrow-right" />
+              </button>
+            </div>
+          </div>
+
+          <div className="su-path-card is-sample">
+            <div>
+              <div className="su-path-kicker">Saved 2,000-page leaderboard</div>
+              <h2 className="su-path-title">See results on sample data</h2>
+              <p className="su-path-desc">
+                Explore precomputed ParseArena v3 rankings, filters, graphs, and parser outputs across 14 models right away.
+              </p>
+            </div>
+            <div className="su-path-foot">
+              <span className="su-path-meta">2,000 pages · no upload or API keys</span>
+              <Go className="btn primary" to="/parsearena">
+                <span className="btn-label">Begin</span>
+                <Icon name="arrow-right" />
+              </Go>
+            </div>
+          </div>
+        </section>
+
+        <section className="su-sec" id="own-documents">
           <div>
             <div className="su-sec-title">Documents</div>
             <div className="su-sec-meta">
@@ -709,6 +750,12 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
           <div>
             <div className="su-sec-title">Providers</div>
             <div className="su-sec-meta">Price per 1,000 pages.</div>
+            <a
+              className="su-missing-parser"
+              href="mailto:srivibha@reducto.ai?subject=Request%20to%20add%20a%20parser%20to%20ParseJudge&body=Parser%20or%20model%20name%3A%0ADocs%20%2F%20API%20link%3A%0AAre%20you%20from%20the%20provider%20team%3F%20(yes%2Fno)%3A%0A"
+            >
+              Missing a parser? Request to add it →
+            </a>
           </div>
           <div className="su-fields" id="providers">
             <div className="pv-group">
