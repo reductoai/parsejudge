@@ -71,11 +71,11 @@ export const SiteBar = ({
             Runs
           </Go>
         )}
+        <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
+          Leaderboard
+        </Go>
         {!minimal && (
           <>
-            <Go to="/parsearena" className={active === "examples" ? "is-strong" : undefined}>
-              Leaderboard
-            </Go>
             <Go to="/methodology" className={active === "methodology" ? "is-strong" : undefined}>
               Methodology
             </Go>
