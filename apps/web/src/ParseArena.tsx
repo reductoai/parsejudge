@@ -507,6 +507,7 @@ export const ParseArena = () => {
     const items: DisagreePageItem[] = [];
     const subsetAgg = new Map<string, { label: string; count: number; gapSum: number; wide: number }>();
 
+    const wideCutoff = gapThreshold > 0 ? gapThreshold : 2;
     activePages.forEach((r, idx) => {
       const subInfo = subsetByIdx[r[0]];
       const indInfo = industryByIdx[r[1]];
@@ -543,7 +544,7 @@ export const ParseArena = () => {
       const prev = subsetAgg.get(subInfo.id) ?? { label: subInfo.label, count: 0, gapSum: 0, wide: 0 };
       prev.count += 1;
       prev.gapSum += gap;
-      if (gap >= 2) prev.wide += 1;
+      if (gap >= wideCutoff) prev.wide += 1;
       subsetAgg.set(subInfo.id, prev);
     });
 
@@ -1215,10 +1216,8 @@ export const ParseArena = () => {
 
                   {checkedRows.length < 2 ? (
                     <div className="pa-chart-empty">Check at least 2 models above to see where providers disagree.</div>
-                  ) : disagreeData.filtered.length === 0 ? (
-                    <div className="pa-chart-empty">
-                      No pages in this filter have a score gap of {gapThreshold}+ points among the checked providers.
-                    </div>
+                  ) : disagreeData.all.length === 0 ? (
+                    <div className="pa-chart-empty">No pages match this Industry × Document type filter.</div>
                   ) : disagreeView === "categories" ? (
                     <div className="pa-dg-cat-grid">
                       {disagreeData.bySubset.map((c) => (
@@ -1234,7 +1233,7 @@ export const ParseArena = () => {
                             </div>
                             <div>
                               <span className="pa-dg-big">{(c.wideShare * 100).toFixed(0)}%</span>
-                              <span className="pa-dg-lbl">pages with 2+ pt gap</span>
+                              <span className="pa-dg-lbl">pages with {gapThreshold > 0 ? gapThreshold : 2}+ pt gap</span>
                             </div>
                           </div>
                           <div className="pa-bar-track">
@@ -1245,6 +1244,10 @@ export const ParseArena = () => {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  ) : disagreeData.filtered.length === 0 ? (
+                    <div className="pa-chart-empty">
+                      No pages in this filter have a score gap of {gapThreshold}+ points among the checked providers.
                     </div>
                   ) : (
                     <>
