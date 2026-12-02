@@ -100,8 +100,22 @@ const cellBreaks = (html: string) =>
       open + body.replace(/(\S)\n(?=[^\s<])|([^\s>])\n(?=<(?!\/?(?:t[dhr]|table|thead|tbody|tfoot)\b)[a-z])/g, "$1$2<br>"),
   );
 
+const preprocessParserMarkdown = (md: string) =>
+  md
+    .replace(/<checked\s*\/?>/gi, "☑ ")
+    .replace(/<unchecked\s*\/?>/gi, "☐ ")
+    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]+\)/g, (_, alt: string) =>
+      alt.trim() ? `*[Figure: ${alt.trim()}]*` : "*[Figure]*",
+    );
+
 const RenderedMarkdown = ({ md }: { readonly md: string }) => {
-  const html = useMemo(() => DOMPurify.sanitize(cellBreaks(parseMarkdown(md || "*(empty output)*"))), [md]);
+  const html = useMemo(
+    () =>
+      DOMPurify.sanitize(cellBreaks(parseMarkdown(preprocessParserMarkdown(md || "*(empty output)*"))), {
+        FORBID_TAGS: ["img"],
+      }),
+    [md],
+  );
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (ref.current === null) return;
@@ -390,7 +404,7 @@ export const ParseArena = () => {
 
             <section className="pa-section">
               <div className="pa-sec-head">
-                <h2 className="pa-sec-title">Head-to-head win rates</h2>
+                <h2 className="pa-sec-title">Head-to-head score (wins + ½ ties)</h2>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <label htmlFor="pa-h2h-select" className="pa-sec-note">
                     Anchor model:
@@ -533,7 +547,7 @@ export const ParseArena = () => {
                               Languages: {currentSample.languages.join(", ")} · Condition: {currentSample.visualCondition}
                               {currentSample.difficulty !== null ? ` · Difficulty: ${currentSample.difficulty}/10` : ""}
                             </div>
-                            {currentSample.sourceUrl && (
+                            {currentSample.sourceUrl && /^https?:\/\//i.test(currentSample.sourceUrl) && (
                               <a href={currentSample.sourceUrl} target="_blank" rel="noopener noreferrer">
                                 Source document
                               </a>
