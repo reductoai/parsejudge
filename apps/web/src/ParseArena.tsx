@@ -1843,17 +1843,22 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                <section className="pa-footer-cta">
-                  <div>
-                    <strong>Ready to compare on your own documents?</strong>
+                <section className="pa-section pa-footer-cta" aria-labelledby="pa-cta-h">
+                  <div className="pa-footer-cta-copy">
+                    <h2 id="pa-cta-h">Ready to compare on your own documents?</h2>
                     <p>
                       Rankings vary by document mix. Upload your own PDFs, DOCX, or PPTX and run the open-source judge with your
                       own API keys.
                     </p>
                   </div>
-                  <Go to="/" className="pa-cta">
-                    Run on your own documents →
-                  </Go>
+                  <div className="pa-footer-cta-actions">
+                    <Go to="/" className="pa-cta is-plum">
+                      Run on your own documents →
+                    </Go>
+                    <Go to="/methodology" className="pa-cta-secondary">
+                      Methodology
+                    </Go>
+                  </div>
                 </section>
               </>
             )}
