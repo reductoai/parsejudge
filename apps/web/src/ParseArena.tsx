@@ -1532,23 +1532,28 @@ export const ParseArena = () => {
                         <div className="pa-dg-jump-box">
                           <div className="pa-dg-jump-title">Inspect sample pages where checked providers disagreed most:</div>
                           <div className="pa-dg-jump-list">
-                            {topInspectableDisagreements.slice(0, 4).map((item) => (
-                              <button
-                                key={item.inspectableId}
-                                type="button"
-                                className="pa-dg-jump-chip"
-                                onClick={() =>
-                                  item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)
-                                }
-                              >
-                                <span className="mono">{item.inspectableId}</span>
-                                <span className="pa-dg-jump-meta">
-                                  {item.subsetLabel} · {item.min.toFixed(1)} to {item.max.toFixed(1)} ({item.gap.toFixed(1)} pt
-                                  gap)
-                                </span>
-                                <span className="pa-dg-jump-go">Inspect ↓</span>
-                              </button>
-                            ))}
+                            {topInspectableDisagreements.slice(0, 4).map((item) => {
+                              const pts = Number.isInteger(item.gap) ? String(item.gap) : item.gap.toFixed(1);
+                              return (
+                                <button
+                                  key={item.inspectableId}
+                                  type="button"
+                                  className="pa-dg-jump-chip"
+                                  onClick={() =>
+                                    item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)
+                                  }
+                                >
+                                  <span className="pa-dg-jump-go">Inspect ↓</span>
+                                  <span className="mono">{item.inspectableId}</span>
+                                  <span className="pa-dg-jump-sep" aria-hidden="true">
+                                    |
+                                  </span>
+                                  <span className="pa-dg-jump-meta">
+                                    {pts} point {item.subsetLabel} Gap
+                                  </span>
+                                </button>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -1633,10 +1638,6 @@ export const ParseArena = () => {
                           rankings and charts above.
                         </p>
                       </div>
-                      <span className="pa-sample-callout">
-                        {samples.length} inspectable sample pages · Rankings above use all{" "}
-                        {summary.samples.toLocaleString("en-US")} pages
-                      </span>
                     </div>
 
                     <div className="pa-inspector">
@@ -1901,23 +1902,7 @@ export const ParseArena = () => {
                   </section>
                 )}
 
-                {/* Bottom CTA + Run provenance facts (matching Report.tsx rp-about) */}
-                <section className="pa-section rp-card">
-                  <div className="rp-about">
-                    {[
-                      ["Dataset", `${summary.dataset} · 2,000 pages`],
-                      ["Judge", `${summary.judge.model} · ${summary.judge.reasoningEffort} · ${summary.judge.repeats}×`],
-                      ["Blinding", "Shuffled, provider names hidden"],
-                      ["Evaluation", summary.evaluation],
-                    ].map(([l, v]) => (
-                      <div key={l} className="rp-fact">
-                        <div className="l">{l}</div>
-                        <div className="v">{v}</div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-
+                {/* Bottom CTA */}
                 <section className="pa-section pa-footer-cta" aria-labelledby="pa-cta-h">
                   <div className="pa-footer-cta-copy">
                     <h2 id="pa-cta-h">Ready to compare on your own documents?</h2>

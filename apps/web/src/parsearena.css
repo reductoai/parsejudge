@@ -1378,7 +1378,8 @@
 
 .pjx .pa-dg-jump-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -1386,13 +1387,17 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 7px 12px;
   border: 1px solid rgba(107, 63, 160, 0.25);
   border-radius: 8px;
   background: #fbfaff;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-primary);
   cursor: pointer;
+}
+
+.pjx .pa-dg-jump-sep {
+  color: var(--grey-400);
 }
 
 .pjx .pa-dg-jump-chip:hover {
