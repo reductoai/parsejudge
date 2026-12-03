@@ -1645,7 +1645,7 @@ export const ParseArena = () => {
                                     {currentSample.subsetLabel} · {currentSample.industryLabel}
                                   </span>
                                 </div>
-                                <div className="pa-zoom-bar" role="group" aria-label="Image zoom controls">
+                                <div className="pa-zoom-bar">
                                   <button
                                     type="button"
                                     className={`pa-zoom-btn${imgZoom === "fit" ? " is-active" : ""}`}
