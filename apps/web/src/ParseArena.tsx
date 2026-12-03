@@ -1292,7 +1292,7 @@ export const ParseArena = () => {
                 </section>
 
                 <section className="pa-section" id="reducto-tradeoff" aria-labelledby="pa-rt-h">
-                  <ReductoTradeoffChart summary={summary} />
+                  <ReductoTradeoffChart summary={summary} selected={selectedSet} />
                 </section>
 
                 {/* 3. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
@@ -2090,8 +2090,17 @@ const judgeLabel = (j: SummaryData["judge"]) =>
   }`;
 
 /** Reducto's own configurations on one evaluation: measured price against ParseJudge score. */
-const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) => {
-  const arms = TRADEOFF_ARMS.map((arm) => ({ ...arm, model: summary.models.find((m) => m.id === arm.id) }));
+const ReductoTradeoffChart = ({
+  summary,
+  selected,
+}: {
+  readonly summary: SummaryData;
+  readonly selected: ReadonlySet<string>;
+}) => {
+  const arms = TRADEOFF_ARMS.filter((arm) => selected.has(arm.id)).map((arm) => ({
+    ...arm,
+    model: summary.models.find((m) => m.id === arm.id),
+  }));
   const plotted = arms.flatMap((a) =>
     a.model && a.model.listPricePer1k !== null && a.model.priceSource === "measured"
       ? [{ ...a, model: a.model, price: a.model.listPricePer1k }]
