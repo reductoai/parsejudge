@@ -59,6 +59,20 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "version": "r-1-mini + auto_route, hard pages to r-1 (API)",
         "listPricePer1k": None,
     },
+    "reducto-r1-mini-latest": {
+        "label": "Reducto r-1 mini latest",
+        "provider": "Reducto",
+        "category": "Parser",
+        "version": "r-1-mini-latest · 20261117 weights",
+        "listPricePer1k": 1.0,
+    },
+    "reducto-auto-router-latest": {
+        "label": "Reducto Auto Router latest",
+        "provider": "Reducto",
+        "category": "Parser",
+        "version": "r-1-mini-latest + auto_route, hard pages to r-1 (API)",
+        "listPricePer1k": None,
+    },
     "reducto-r1-mini": {
         "label": "Reducto r-1 mini",
         "provider": "Reducto",
@@ -228,6 +242,10 @@ def load_sample_metadata(samples_path: Path) -> dict[str, dict[str, Any]]:
 MODEL_ALIASES: dict[str, str] = {
     "ek_fpp_35b_rlb35_s500_rlb35s500_1120_routed": "reducto-r1-latest",
     "reducto-r1-mini-auto-route": "reducto-auto-router",
+    "reducto-r1-mini-auto": "reducto-auto-router",
+    "ek_ckpt_hf_reducto_fpp_2b_rl299_jev_20261117_153ee1ac6b01_rl299_1117_routed": "reducto-r1-mini-latest",
+    "reducto-r1-mini-latest-auto": "reducto-auto-router-latest",
+    "reducto-r1-mini-latest-auto-route": "reducto-auto-router-latest",
 }
 
 
