@@ -1004,6 +1004,10 @@
 }
 
 /* SVG charts matching ParseJudge Report.tsx aesthetic */
+.pjx .pa-svg-stage {
+  position: relative;
+}
+
 .pjx .pa-svg-chart {
   display: block;
   width: 100%;
@@ -1014,11 +1018,115 @@
   fill: rgba(107, 63, 160, 0.05);
 }
 
+.pjx .pa-zone-ideal {
+  fill: rgba(22, 163, 74, 0.08);
+}
+
 .pjx .pa-zone-l {
   font-size: 10.5px;
   font-weight: 600;
   fill: #6b3fa0;
   opacity: 0.75;
+}
+
+.pjx .pa-zone-ideal-l {
+  fill: #15803d;
+  opacity: 0.9;
+}
+
+.pjx .pa-pt-val {
+  fill: var(--grey-500);
+  font-weight: 400;
+}
+
+.pjx .pa-float-tip {
+  position: absolute;
+  transform: translate(-50%, -115%);
+  background: #0f1115;
+  color: #ffffff;
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+  z-index: 20;
+  white-space: nowrap;
+}
+
+.pjx .pa-float-tip-wide {
+  transform: translate(-50%, 0);
+  white-space: normal;
+  min-width: 200px;
+}
+
+.pjx .pa-float-tip-title {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.pjx .pa-float-tip-m {
+  font-weight: 400;
+  color: #a1a1aa;
+}
+
+.pjx .pa-float-tip-sub {
+  margin-top: 2px;
+  color: #e4e4e7;
+}
+
+.pjx .pa-float-tip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.pjx .pa-float-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #e4e4e7;
+}
+
+.pjx .pa-float-tip-row strong {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  color: #ffffff;
+}
+
+.pjx .pa-dg-cat-models {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  font-size: 11.5px;
+  color: var(--grey-700);
+}
+
+.pjx .pa-dg-cat-m {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pjx .pa-dg-cat-m strong {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pjx .pa-dg-cat-vs {
+  font-size: 10.5px;
+  color: var(--grey-400);
+}
+
+.pjx .pa-dg-line-wrap {
+  margin-top: 6px;
 }
 
 .pjx .pa-ax-grid {

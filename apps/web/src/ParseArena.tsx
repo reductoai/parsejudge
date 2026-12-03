@@ -112,7 +112,7 @@ interface SamplePage {
 type CategoryFilter = "all" | "Parser" | "VLM";
 type DatasetTab = "standard" | "esoteric";
 type GapThreshold = 0 | 2 | 3 | 5;
-type DisagreeView = "pages" | "categories";
+type DisagreeView = "categories" | "chart" | "pages";
 
 const SERIES_PALETTE = [
   "#6b3fa0", // brand plum (Reducto r-1)
@@ -590,10 +590,26 @@ export const ParseArena = () => {
       return {
         all: [] as ReadonlyArray<DisagreePageItem>,
         filtered: [] as ReadonlyArray<DisagreePageItem>,
-        bySubset: [] as ReadonlyArray<{ label: string; count: number; meanGap: number; wideShare: number }>,
+        bySubset: [] as ReadonlyArray<{
+          label: string;
+          count: number;
+          meanGap: number;
+          wideShare: number;
+          topModel: { label: string; color: string; mean: number } | null;
+          lowModel: { label: string; color: string; mean: number } | null;
+        }>,
       };
     const items: DisagreePageItem[] = [];
-    const subsetAgg = new Map<string, { label: string; count: number; gapSum: number; wide: number }>();
+    const subsetAgg = new Map<
+      string,
+      {
+        label: string;
+        count: number;
+        gapSum: number;
+        wide: number;
+        modelSums: Map<string, { label: string; color: string; sum: number; n: number }>;
+      }
+    >();
 
     const wideCutoff = gapThreshold > 0 ? gapThreshold : 2;
     activePages.forEach((r, idx) => {
@@ -629,29 +645,49 @@ export const ParseArena = () => {
       };
       items.push(item);
 
-      const prev = subsetAgg.get(subInfo.id) ?? { label: subInfo.label, count: 0, gapSum: 0, wide: 0 };
+      const prev = subsetAgg.get(subInfo.id) ?? {
+        label: subInfo.label,
+        count: 0,
+        gapSum: 0,
+        wide: 0,
+        modelSums: new Map<string, { label: string; color: string; sum: number; n: number }>(),
+      };
       prev.count += 1;
       prev.gapSum += gap;
       if (gap >= wideCutoff) prev.wide += 1;
+      for (const s of sc) {
+        const mAgg = prev.modelSums.get(s.modelId) ?? { label: s.label, color: s.color, sum: 0, n: 0 };
+        mAgg.sum += s.score;
+        mAgg.n += 1;
+        prev.modelSums.set(s.modelId, mAgg);
+      }
       subsetAgg.set(subInfo.id, prev);
     });
 
     items.sort((a, b) => b.gap - a.gap);
     const filtered = gapThreshold === 0 ? items : items.filter((x) => x.gap >= gapThreshold);
     const bySubset = [...subsetAgg.values()]
-      .map((v) => ({
-        label: v.label,
-        count: v.count,
-        meanGap: v.count > 0 ? v.gapSum / v.count : 0,
-        wideShare: v.count > 0 ? v.wide / v.count : 0,
-      }))
+      .map((v) => {
+        const rankedModels = [...v.modelSums.values()]
+          .filter((m) => m.n > 0)
+          .map((m) => ({ label: m.label, color: m.color, mean: m.sum / m.n }))
+          .sort((a, b) => b.mean - a.mean);
+        return {
+          label: v.label,
+          count: v.count,
+          meanGap: v.count > 0 ? v.gapSum / v.count : 0,
+          wideShare: v.count > 0 ? v.wide / v.count : 0,
+          topModel: rankedModels[0] ?? null,
+          lowModel: rankedModels.length > 1 ? (rankedModels[rankedModels.length - 1] ?? null) : null,
+        };
+      })
       .sort((a, b) => b.meanGap - a.meanGap);
     return { all: items, filtered, bySubset };
   }, [pagesData, checkedRows, activePages, subsetByIdx, industryByIdx, gapThreshold]);
 
   // Top inspectable disagreement pages so users can click straight into the Output Inspector
   const topInspectableDisagreements = useMemo(
-    () => disagreeData.filtered.filter((x) => x.inspectableId !== null).slice(0, 6),
+    () => disagreeData.filtered.filter((x) => x.inspectableId !== null).slice(0, 12),
     [disagreeData],
   );
 
@@ -1417,11 +1453,20 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           role="tab"
+                          aria-selected={disagreeView === "chart"}
+                          className={`pa-seg-btn${disagreeView === "chart" ? " is-active" : ""}`}
+                          onClick={() => setDisagreeView("chart")}
+                        >
+                          Score gap chart
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
                           aria-selected={disagreeView === "pages"}
                           className={`pa-seg-btn${disagreeView === "pages" ? " is-active" : ""}`}
                           onClick={() => setDisagreeView("pages")}
                         >
-                          Biggest-gap samples
+                          Sample pages
                         </button>
                       </div>
                     </div>
@@ -1464,6 +1509,21 @@ export const ParseArena = () => {
                                   style={{ width: `${Math.min(100, c.wideShare * 100)}%`, background: "#5b0f5c" }}
                                 />
                               </div>
+                              {c.topModel && c.lowModel && (
+                                <div className="pa-dg-cat-models">
+                                  <span className="pa-dg-cat-m">
+                                    <span className="pa-dot" style={{ background: c.topModel.color }} />
+                                    <span>{c.topModel.label}</span>
+                                    <strong>{c.topModel.mean.toFixed(1)}</strong>
+                                  </span>
+                                  <span className="pa-dg-cat-vs">vs</span>
+                                  <span className="pa-dg-cat-m">
+                                    <span className="pa-dot" style={{ background: c.lowModel.color }} />
+                                    <span>{c.lowModel.label}</span>
+                                    <strong>{c.lowModel.mean.toFixed(1)}</strong>
+                                  </span>
+                                </div>
+                              )}
                             </button>
                           );
                         })}
@@ -1493,6 +1553,21 @@ export const ParseArena = () => {
                         </div>
                       )}
                     </>
+                  ) : disagreeView === "chart" ? (
+                    topInspectableDisagreements.length === 0 ? (
+                      <div className="pa-chart-empty">
+                        No inspectable sample pages in this filter have a score gap of {gapThreshold}+ points among the checked
+                        providers. Try switching to 2+ pts or resetting a filter.
+                      </div>
+                    ) : (
+                      <DisagreeLineChart
+                        items={topInspectableDisagreements}
+                        checkedRows={checkedRows}
+                        onInspect={(item) =>
+                          item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)
+                        }
+                      />
+                    )
                   ) : topInspectableDisagreements.length === 0 ? (
                     <div className="pa-chart-empty">
                       No inspectable sample pages in this filter have a score gap of {gapThreshold}+ points among the checked
@@ -1874,19 +1949,21 @@ export const ParseArena = () => {
 
 const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedModelRow> }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoverRow, setHoverRow] = useState<{ row: ComputedModelRow; xPct: number; yPct: number } | null>(null);
   const W = 500;
-  const H = 232;
-  const m = { l: 42, r: 22, t: 14, b: 40 };
+  const H = 228;
+  const m = { l: 42, r: 18, t: 10, b: 42 };
   const prices = rows.map((r) => r.model.listPricePer1k ?? 1);
   const minP = Math.min(...prices);
   const maxP = Math.max(...prices);
-  const lx0 = Math.log(Math.max(0.5, minP)) - 0.28;
-  const lx1 = Math.log(Math.max(minP * 2, maxP)) + 0.28;
+  const pad = Math.max(0.15, 0.08 * (Math.log(Math.max(minP * 2, maxP)) - Math.log(Math.max(0.5, minP))));
+  const lx0 = Math.log(Math.max(0.5, minP)) - pad;
+  const lx1 = Math.log(Math.max(minP * 2, maxP)) + pad;
   const minScore = Math.max(1, Math.floor(Math.min(...rows.map((r) => r.sliceMean))) - 1);
 
   const sx = (p: number) => m.l + ((Math.log(p) - lx0) / (lx1 - lx0 || 1)) * (W - m.l - m.r);
   const sy = (s: number) => m.t + ((10 - s) / (10 - minScore)) * (H - m.t - m.b);
-  const xTicks = [1, 2, 5, 10, 15, 20].filter((t) => Math.log(t) >= lx0 && Math.log(t) <= lx1);
+  const xTicks = [1, 2, 5, 10, 20].filter((t) => Math.log(t) >= lx0 && Math.log(t) <= lx1);
   const yTicks: number[] = [];
   for (let v = minScore; v <= 10; v++) yTicks.push(v);
 
@@ -1894,81 +1971,101 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
   const midY = (m.t + H - m.b) / 2;
   const activeRow = rows.find((r) => r.model.id === selectedId) ?? rows[0] ?? null;
 
+  // Match ParseJudge report-charts.ts vertical label de-collision
+  const placed: number[] = [];
+  const sortedPoints = rows
+    .slice()
+    .sort((a, b) => b.sliceMean - a.sliceMean)
+    .map((r) => {
+      const cx = sx(r.model.listPricePer1k ?? 1);
+      const cy = sy(r.sliceMean);
+      let ly = cy + 4;
+      for (const p of placed) if (Math.abs(p - ly) < 15) ly = p + 15;
+      placed.push(ly);
+      const right = cx < W - 115;
+      return { r, cx, cy, ly, right };
+    });
+
   return (
     <>
-      <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score versus price scatter plot">
-        <rect className="pa-zone" x={m.l} y={m.t} width={midX - m.l} height={midY - m.t} rx={6} />
-        <text className="pa-zone-l" x={m.l + 8} y={m.t + 16}>
-          Higher score, lower cost
-        </text>
-        {yTicks.map((v) => (
-          <g key={v}>
-            <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
-            <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
-              {v}
-            </text>
-          </g>
-        ))}
-        {xTicks.map((t) => (
-          <g key={t}>
-            <line className="pa-ax-grid" x1={sx(t)} x2={sx(t)} y1={m.t} y2={H - m.b} />
-            <text className="pa-ax-txt" x={sx(t)} y={H - m.b + 16} textAnchor="middle">
-              ${t}
-            </text>
-          </g>
-        ))}
-        <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-          Price per 1k pages (log scale)
-        </text>
-        <text
-          className="pa-ax-title"
-          x={12}
-          y={(m.t + H - m.b) / 2}
-          textAnchor="middle"
-          transform={`rotate(-90 12 ${(m.t + H - m.b) / 2})`}
-        >
-          Mean score
-        </text>
-        {rows.map((r, i) => {
-          const cx = sx(r.model.listPricePer1k ?? 1);
-          const cy = sy(r.sliceMean);
-          const rightSide = cx > W - m.r - 130;
-          const dy = i % 2 === 0 ? -6 : 12;
-          const isAct = activeRow?.model.id === r.model.id;
-          return (
-            // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
-            <g
-              key={r.model.id}
-              className="pa-chart-pt"
-              role="button"
-              tabIndex={0}
-              aria-label={`Select ${r.model.label}: ${r.sliceMean.toFixed(2)} at ${fmtPrice(r.model.listPricePer1k)} per 1k pages`}
-              onClick={() => setSelectedId(r.model.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSelectedId(r.model.id);
-                }
-              }}
-            >
-              {isAct && <circle cx={cx} cy={cy} r={10} fill={r.color} opacity={0.18} />}
-              <circle cx={cx} cy={cy} r={isAct ? 6.5 : 5} fill={r.color} stroke="#fff" strokeWidth={1.8}>
-                <title>
-                  {r.model.label}: {r.sliceMean.toFixed(2)} ({fmtPrice(r.model.listPricePer1k)} / 1k pages)
-                </title>
-              </circle>
-              <text
-                className={`pa-pt-lbl${isAct ? " is-active" : ""}`}
-                x={rightSide ? cx - 9 : cx + 9}
-                y={cy + dy}
-                textAnchor={rightSide ? "end" : "start"}
-              >
-                {shortModelLabel(r.model)} {r.sliceMean.toFixed(1)}
+      <div className="pa-svg-stage">
+        <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score versus price scatter plot">
+          <rect className="pa-zone pa-zone-ideal" x={m.l} y={m.t} width={midX - m.l} height={midY - m.t} rx={4} />
+          <text className="pa-zone-l pa-zone-ideal-l" x={m.l + 8} y={m.t + 16}>
+            Ideal
+          </text>
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+              <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
+                {v}
               </text>
             </g>
-          );
-        })}
-      </svg>
+          ))}
+          {xTicks.map((t) => (
+            <text key={t} className="pa-ax-txt" x={sx(t)} y={H - m.b + 16} textAnchor="middle">
+              ${t}
+            </text>
+          ))}
+          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 2} textAnchor="middle">
+            Price per 1k pages (log)
+          </text>
+          <text
+            className="pa-ax-title"
+            x={10}
+            y={(m.t + H - m.b) / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 10 ${(m.t + H - m.b) / 2})`}
+          >
+            Mean score
+          </text>
+          {sortedPoints.map(({ r, cx, cy, ly, right }) => {
+            const isAct = activeRow?.model.id === r.model.id;
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
+              <g
+                key={r.model.id}
+                className="pa-chart-pt"
+                role="button"
+                tabIndex={0}
+                aria-label={`Select ${r.model.label}: ${r.sliceMean.toFixed(2)} at ${fmtPrice(r.model.listPricePer1k)} per 1k pages`}
+                onClick={() => setSelectedId(r.model.id)}
+                onMouseEnter={() => setHoverRow({ row: r, xPct: (cx / W) * 100, yPct: (cy / H) * 100 })}
+                onMouseLeave={() => setHoverRow(null)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedId(r.model.id);
+                  }
+                }}
+              >
+                <circle cx={cx} cy={cy} r={isAct ? 6 : 5} fill={r.color} />
+                <text
+                  className={`pa-pt-lbl${isAct ? " is-active" : ""}`}
+                  x={right ? cx + 10 : cx - 10}
+                  y={ly}
+                  textAnchor={right ? "start" : "end"}
+                >
+                  {shortModelLabel(r.model)} <tspan className="pa-pt-val">{r.sliceMean.toFixed(1)}</tspan>
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {hoverRow && (
+          <div
+            className="pa-float-tip"
+            style={{ left: `${Math.max(18, Math.min(82, hoverRow.xPct))}%`, top: `${Math.max(6, hoverRow.yPct)}%` }}
+          >
+            <div className="pa-float-tip-title">
+              {hoverRow.row.model.label} <span className="pa-float-tip-m">· {hoverRow.row.model.provider}</span>
+            </div>
+            <div className="pa-float-tip-sub">
+              {hoverRow.row.sliceMean.toFixed(2)} mean · {fmtPrice(hoverRow.row.model.listPricePer1k)} / 1k pages
+            </div>
+          </div>
+        )}
+      </div>
       {activeRow && (
         <div className="pa-chart-readout" role="status">
           <div className="pa-readout-left">
@@ -1982,6 +2079,165 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
         </div>
       )}
     </>
+  );
+};
+
+/* Original ParseJudge-style multi-line + gap-bar chart for widest-gap inspectable pages */
+const DisagreeLineChart = ({
+  items,
+  checkedRows,
+  onInspect,
+}: {
+  readonly items: ReadonlyArray<DisagreePageItem>;
+  readonly checkedRows: ReadonlyArray<ComputedModelRow>;
+  readonly onInspect: (item: DisagreePageItem) => void;
+}) => {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const W = 820;
+  const H = 264;
+  const m = { l: 42, r: 22, t: 14, b: 62 };
+  const plotH = H - m.t - m.b;
+  const stepX = items.length > 1 ? (W - m.l - m.r) / (items.length - 1) : 0;
+  const sx = (i: number) => (items.length === 1 ? (m.l + W - m.r) / 2 : m.l + i * stepX);
+  const sy = (s: number) => m.t + ((10 - s) / 10) * plotH;
+  const yTicks = [0, 2, 4, 6, 8, 10];
+  const maxGap = Math.max(1, ...items.map((x) => x.gap));
+  const hovered = hoverIdx !== null ? (items[hoverIdx] ?? null) : null;
+
+  return (
+    <div className="pa-dg-line-wrap">
+      <div className="pa-svg-stage">
+        <svg
+          className="pa-svg-chart"
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label="Provider scores across widest-gap sample pages"
+        >
+          <rect x={m.l} y={m.t} width={W - m.l - m.r} height={plotH} fill="#fafafa" rx={4} />
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line className={v === 0 ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+              <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
+                {v}
+              </text>
+            </g>
+          ))}
+          <text
+            className="pa-ax-title"
+            x={12}
+            y={m.t + plotH / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 12 ${m.t + plotH / 2})`}
+          >
+            Score
+          </text>
+          <text className="pa-ax-txt" x={m.l - 8} y={H - m.b + 24} textAnchor="end">
+            Gap
+          </text>
+          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
+            Score gap, widest first (click any column to inspect page side by side)
+          </text>
+
+          {/* Colored model curves */}
+          {checkedRows.map((row) => {
+            const pts = items
+              .map((item, i) => {
+                const found = item.scores.find((s) => s.modelId === row.model.id);
+                return found ? { x: sx(i), y: sy(found.score), score: found.score, key: item.inspectableId ?? i } : null;
+              })
+              .filter((p): p is { x: number; y: number; score: number; key: string | number } => p !== null);
+            if (pts.length === 0) return null;
+            const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+            return (
+              <g key={row.model.id}>
+                <path d={d} fill="none" stroke={row.color} strokeWidth={1.8} strokeLinejoin="round" />
+                {pts.map((p) => (
+                  <circle key={p.key} cx={p.x} cy={p.y} r={3.2} fill={row.color} stroke="#fff" strokeWidth={0.8} />
+                ))}
+              </g>
+            );
+          })}
+
+          {/* Interactive page columns + bottom Gap bars */}
+          {items.map((item, i) => {
+            const x = sx(i);
+            const barH = Math.max(4, (item.gap / maxGap) * 20);
+            const shade = item.gap >= 5 ? "#111827" : item.gap >= 3 ? "#6b7280" : "#d1d5db";
+            const colW = items.length > 1 ? Math.max(20, stepX) : 80;
+            return (
+              // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
+              <g
+                key={item.inspectableId ?? item.pageIdx}
+                className="pa-chart-pt"
+                role="button"
+                tabIndex={0}
+                aria-label={`Inspect ${item.inspectableId}: ${item.subsetLabel}, ${item.gap.toFixed(1)} point gap`}
+                onMouseEnter={() => setHoverIdx(i)}
+                onMouseLeave={() => setHoverIdx(null)}
+                onClick={() => onInspect(item)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onInspect(item);
+                  }
+                }}
+              >
+                {hoverIdx === i && (
+                  <line
+                    x1={x}
+                    x2={x}
+                    y1={m.t}
+                    y2={H - m.b}
+                    stroke="#111827"
+                    strokeWidth={1}
+                    strokeDasharray="3 3"
+                    opacity={0.35}
+                  />
+                )}
+                <rect x={x - colW / 2} y={m.t} width={colW} height={H - m.t - 18} fill="transparent" />
+                <rect x={x - 7} y={H - m.b + 26 - barH} width={14} height={barH} rx={2} fill={shade} />
+                <text className="pa-ax-txt" x={x} y={H - m.b + 39} textAnchor="middle">
+                  {Math.round(item.gap)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {hovered && hoverIdx !== null && (
+          <div
+            className="pa-float-tip pa-float-tip-wide"
+            style={{
+              left: `${Math.max(16, Math.min(84, (sx(hoverIdx) / W) * 100))}%`,
+              top: "12%",
+            }}
+          >
+            <div className="pa-float-tip-title">
+              {hovered.inspectableId}{" "}
+              <span className="pa-float-tip-m">
+                · {hovered.subsetLabel} · {hovered.gap.toFixed(1)} pt gap
+              </span>
+            </div>
+            <div className="pa-float-tip-list">
+              {hovered.scores.map((s) => (
+                <span key={s.modelId} className="pa-float-tip-row">
+                  <span className="pa-dot" style={{ background: s.color }} />
+                  <span>{s.label}</span>
+                  <strong>{s.score.toFixed(1)}</strong>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="pa-dg-legend">
+        {checkedRows.map((row) => (
+          <span key={row.model.id} className="pa-dg-leg-item">
+            <span className="pa-dot" style={{ background: row.color }} />
+            {shortModelLabel(row.model)}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 };
 

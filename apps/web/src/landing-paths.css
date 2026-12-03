@@ -301,6 +301,38 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
+.pjx .su-mini-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pjx .su-mini-chart-t {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pjx .su-mini-chart-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.pjx .su-mini-scatter {
+  background: #ffffff;
+  border-radius: 9px;
+  padding: 6px 8px 4px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pjx .su-mini-scatter-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .pjx .su-mini-pills {
   display: flex;
   flex-wrap: wrap;

@@ -696,29 +696,67 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               </Go>
             </div>
             <div className="su-mini-ui is-sample" aria-hidden="true">
-              <div className="su-mini-pills">
-                <span className="is-on">All</span>
-                <span>Finance</span>
-                <span>Healthcare</span>
-                <span>Legal</span>
+              <div className="su-mini-chart-head">
+                <span className="su-mini-chart-t">Score vs. price</span>
+                <span className="su-mini-chart-sub">2,000 pages · log scale</span>
               </div>
-              <div className="su-mini-rows">
-                {[
-                  { rk: "1", prov: "google", name: "Gemini 4 Hydrogen", sc: "9.37", w: 94, tier: "high" },
-                  { rk: "2", prov: "reducto", name: "Reducto r-1", sc: "8.97", w: 90, tier: "mid" },
-                  { rk: "3", prov: "openai", name: "GPT-6 Sol", sc: "8.91", w: 89, tier: "mid" },
-                  { rk: "4", prov: "datalab", name: "Datalab Accurate", sc: "8.87", w: 88, tier: "mid" },
-                ].map((row) => (
-                  <div key={row.rk} className="su-mini-row">
-                    <span className="su-mini-rk">{row.rk}</span>
-                    <ProviderMark provider={row.prov} size={14} />
-                    <span className="su-mini-name">{row.name}</span>
-                    <span className="su-mini-bar">
-                      <i style={{ width: `${row.w}%` }} />
-                    </span>
-                    <span className={`su-mini-score is-${row.tier}`}>{row.sc}</span>
-                  </div>
-                ))}
+              <div className="su-mini-scatter">
+                <svg viewBox="0 0 340 148" className="su-mini-scatter-svg" aria-hidden="true">
+                  <rect x="28" y="8" width="144" height="58" rx="4" fill="rgba(22, 163, 74, 0.08)" />
+                  <text x="34" y="21" fontSize="9" fontWeight="600" fill="#15803d">
+                    Ideal
+                  </text>
+                  {[10, 9, 8, 7].map((v, idx) => {
+                    const y = 10 + idx * 38;
+                    return (
+                      <g key={v}>
+                        <line x1="28" x2="330" y1={y} y2={y} stroke={v === 7 ? "#d1d5db" : "#eceef2"} strokeWidth="1" />
+                        <text
+                          x="22"
+                          y={y + 3}
+                          fontSize="8.5"
+                          fill="#6b7280"
+                          textAnchor="end"
+                          fontFamily="ui-monospace, monospace"
+                        >
+                          {v}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {[
+                    [46, "$1"],
+                    [118, "$2"],
+                    [214, "$5"],
+                    [286, "$10"],
+                  ].map(([x, lbl]) => (
+                    <text
+                      key={lbl as string}
+                      x={x as number}
+                      y="138"
+                      fontSize="8.5"
+                      fill="#6b7280"
+                      textAnchor="middle"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      {lbl}
+                    </text>
+                  ))}
+                  {[
+                    { id: "reducto-mini", cx: 46, cy: 63, color: "#7c3aed", logo: "/logos/reducto.svg", lx: 54, ly: 55 },
+                    { id: "datalab", cx: 233, cy: 52, color: "#dc2626", logo: "/logos/datalab.png", lx: 211, ly: 44 },
+                    { id: "reducto", cx: 286, cy: 48, color: "#5b0f5c", logo: "/logos/reducto.svg", lx: 294, ly: 40 },
+                    { id: "google", cx: 286, cy: 65, color: "#0891b2", logo: "/logos/google.svg", lx: 294, ly: 57 },
+                    { id: "mistral", cx: 192, cy: 76, color: "#d97706", logo: "/logos/mistral.svg", lx: 200, ly: 68 },
+                    { id: "llamaparse", cx: 286, cy: 82, color: "#db2777", logo: "/logos/llamaparse.svg", lx: 294, ly: 74 },
+                    { id: "azure", cx: 318, cy: 102, color: "#2563eb", logo: "/logos/azure.svg", lx: 294, ly: 94 },
+                  ].map((pt) => (
+                    <g key={pt.id}>
+                      <circle cx={pt.cx} cy={pt.cy} r="4.2" fill={pt.color} />
+                      <image href={pt.logo} x={pt.lx} y={pt.ly} width="15" height="15" />
+                    </g>
+                  ))}
+                </svg>
               </div>
             </div>
           </div>
