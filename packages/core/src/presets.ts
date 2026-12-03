@@ -68,7 +68,6 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     config: { formatting: { merge_tables: false }, settings: { model: "r-1-latest" } },
     listPriceUsdPerPage: 0.01,
     hosted: true,
-    optIn: true,
   },
   {
     id: "reducto_auto_router",
@@ -80,7 +79,6 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     listPriceUsdPerPage: 0.001,
     maxListPriceUsdPerPage: 0.01,
     hosted: true,
-    optIn: true,
   },
   {
     id: "azure_layout_high_res",

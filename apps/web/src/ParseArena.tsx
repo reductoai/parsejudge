@@ -148,6 +148,8 @@ const shortModelLabel = (m: ModelSummary) => {
     gpt_6_sol_low: "GPT-6 Sol",
     datalab_accurate: "Datalab Accurate",
     "reducto-r1-mini": "Reducto r-1 mini",
+    "reducto-r1-latest": "Reducto r-1 latest",
+    "reducto-auto-router": "Reducto Auto Router",
     google_document_ai_layout_v1_6: "Google DocAI",
     mistral_ocr41_blocks: "Mistral OCR 4.1",
     llamaparse_agentic: "LlamaParse",
@@ -309,9 +311,9 @@ export const ParseArena = () => {
         setSamples(smps);
         if (smps[0]) setSampleId(smps[0].id);
 
-        // Preselect top 5 models overall for detailed comparisons
+        // Preselect the top 5 plus every Reducto model so all of them show in the charts
         const top5 = sum.models.slice(0, 5).map((m) => m.id);
-        setSelectedIds(top5);
+        setSelectedIds(sum.models.filter((m) => top5.includes(m.id) || m.provider === "Reducto").map((m) => m.id));
 
         const reducto = sum.models.find((m) => m.provider === "Reducto")?.id ?? sum.models[0]?.id ?? "";
         const stable = reducto === "reducto-r1-latest" ? sum.models.find((m) => m.id === "reducto-r1")?.id : undefined;
