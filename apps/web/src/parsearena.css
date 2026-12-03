@@ -2213,3 +2213,67 @@
   border-color: rgba(91, 15, 92, 0.35);
   background: #faf9f7;
 }
+
+.pjx .pa-rt-card h2.rp-chart-t {
+  margin: 0;
+}
+
+.pjx .pa-rt-lbl {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--text-primary);
+}
+
+.pjx .pa-rt-score {
+  font-weight: 500;
+  fill: var(--grey-600);
+}
+
+.pjx .pa-rt-sub {
+  font-size: 11px;
+  fill: var(--grey-600);
+}
+
+.pjx .pa-rt-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.pjx .pa-rt-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--grey-600);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--grey-200);
+}
+
+.pjx .pa-rt-table td {
+  padding: 8px;
+  border-bottom: 1px solid var(--grey-100);
+  vertical-align: middle;
+}
+
+.pjx .pa-rt-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pjx .pa-rt-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+
+.pjx .pa-rt-note {
+  color: var(--grey-600);
+}
+
+.pjx .pa-rt-pending {
+  color: var(--grey-600);
+  font-style: italic;
+}

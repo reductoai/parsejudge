@@ -42,14 +42,28 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "label": "Reducto r-1",
         "provider": "Reducto",
         "category": "Parser",
-        "version": "r-1 (API)",
+        "version": "r-1 · 20261028 weights (API)",
         "listPricePer1k": 10.0,
+    },
+    "reducto-r1-latest": {
+        "label": "Reducto r-1 latest",
+        "provider": "Reducto",
+        "category": "Parser",
+        "version": "r-1-latest · 20261119 weights (API)",
+        "listPricePer1k": 10.0,
+    },
+    "reducto-auto-router": {
+        "label": "Reducto Auto Router",
+        "provider": "Reducto",
+        "category": "Parser",
+        "version": "r-1-mini + auto_route, hard pages to r-1 (API)",
+        "listPricePer1k": None,
     },
     "reducto-r1-mini": {
         "label": "Reducto r-1 mini",
         "provider": "Reducto",
         "category": "Parser",
-        "version": "r-1-mini (API)",
+        "version": "r-1-mini · 20261028 weights (API)",
         "listPricePer1k": 1.0,
     },
     "azure_document_intelligence_default": {
@@ -217,7 +231,13 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--per-subset", type=int, default=6)
     parser.add_argument("--skip-images", action="store_true")
+    parser.add_argument(
+        "--measured-costs",
+        type=Path,
+        help='JSON of {model_id: {"per1k": usd, "routedShare": 0-1 or null}} from API credits; overrides list price',
+    )
     args = parser.parse_args()
+    measured: dict[str, dict[str, Any]] = json.loads(args.measured_costs.read_text()) if args.measured_costs else {}
 
     results = json.loads((args.run_dir / "results.json").read_text())
     model_ids = sorted(
@@ -313,7 +333,9 @@ def main() -> None:
                 "median": round(statistics.median(page_means), 2) if page_means else None,
                 "perfectRate": round(sum(1 for x in page_means if x >= 9.5) / len(page_means), 4) if page_means else 0.0,
                 "lowRate": round(sum(1 for x in page_means if x < 7.0) / len(page_means), 4) if page_means else 0.0,
-                "listPricePer1k": meta_m["listPricePer1k"],
+                "listPricePer1k": measured[m]["per1k"] if m in measured else meta_m["listPricePer1k"],
+                "priceSource": "measured" if m in measured else "list",
+                **({"routedShare": measured[m]["routedShare"]} if measured.get(m, {}).get("routedShare") is not None else {}),
                 "bySubset": by_subset,
                 "byIndustry": by_industry,
             }

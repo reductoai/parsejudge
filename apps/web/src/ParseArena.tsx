@@ -28,6 +28,10 @@ interface ModelSummary {
   readonly perfectRate: number;
   readonly lowRate: number;
   readonly listPricePer1k: number | null;
+  /** "measured" when the price comes from the API credits these pages used. */
+  readonly priceSource?: "measured" | "list";
+  /** Auto Router: share of pages sent to r-1. */
+  readonly routedShare?: number;
   readonly bySubset: Readonly<Record<string, number>>;
   readonly byIndustry: Readonly<Record<string, number>>;
 }
@@ -1283,6 +1287,10 @@ export const ParseArena = () => {
                   )}
                 </section>
 
+                <section className="pa-section" id="reducto-tradeoff" aria-labelledby="pa-rt-h">
+                  <ReductoTradeoffChart summary={summary} />
+                </section>
+
                 {/* 3. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
                 <section className="pa-section rp-card pa-report-card" aria-labelledby="pa-h2h-h">
                   <div className="rp-sec-h pa-sec-h-wrap">
@@ -2064,6 +2072,165 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
         </div>
       )}
     </>
+  );
+};
+
+const TRADEOFF_ARMS = [
+  { id: "reducto-r1", name: "r-1", settings: '"model": "r-1"', color: "#4b2580" },
+  { id: "reducto-r1-mini", name: "r-1 mini", settings: '"model": "r-1-mini"', color: "#a27fd6" },
+  { id: "reducto-auto-router", name: "Auto Router", settings: '"model": "r-1-mini", "auto_route": true', color: "#d9661f" },
+] as const;
+
+/** Reducto's own configurations on one evaluation: measured price against comparative quality. */
+const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) => {
+  const arms = TRADEOFF_ARMS.map((arm) => ({ ...arm, model: summary.models.find((m) => m.id === arm.id) }));
+  const plotted = arms.flatMap((a) =>
+    a.model && a.model.listPricePer1k !== null && a.model.priceSource === "measured"
+      ? [{ ...a, model: a.model, price: a.model.listPricePer1k }]
+      : [],
+  );
+  const W = 760;
+  const H = 340;
+  const m = { l: 56, r: 28, t: 18, b: 52 };
+  const maxX = 12;
+  const lows = plotted.map((p) => p.model.ci95[0]);
+  const highs = plotted.map((p) => p.model.ci95[1]);
+  const y0 = Math.floor((Math.min(...lows, 10) - 0.15) * 4) / 4;
+  const y1 = Math.min(10, Math.ceil((Math.max(...highs, y0 + 0.5) + 0.15) * 4) / 4);
+  const sx = (p: number) => m.l + (p / maxX) * (W - m.l - m.r);
+  const sy = (v: number) => m.t + ((y1 - v) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const yTicks: number[] = [];
+  for (let v = Math.ceil(y0 * 4) / 4; v <= y1 + 1e-9; v += 0.25) yTicks.push(Math.round(v * 100) / 100);
+  const xTicks = [0, 2, 4, 6, 8, 10, 12];
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+
+  return (
+    <div className="rp-card pa-chart-card pa-rt-card">
+      <div className="pa-card-head">
+        <div>
+          <h2 id="pa-rt-h" className="rp-chart-t">
+            Reducto price vs. quality
+          </h2>
+          <div className="pa-card-sub">
+            {summary.datasetName} v3 · {summary.samples.toLocaleString("en-US")} pages · Quality: comparative score, 1 to 10 (
+            {summary.judge.model} judge, {summary.judge.reasoningEffort} reasoning, {summary.judge.repeats} repeats) · Price:
+            measured $ per 1,000 pages
+          </div>
+        </div>
+      </div>
+      <div className="pa-svg-stage">
+        <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Reducto price versus quality">
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line className={v === yTicks[0] ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+              <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
+                {v.toFixed(2)}
+              </text>
+            </g>
+          ))}
+          {xTicks.map((t) => (
+            <text key={t} className="pa-ax-txt" x={sx(t)} y={H - m.b + 18} textAnchor="middle">
+              ${t}
+            </text>
+          ))}
+          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 8} textAnchor="middle">
+            Measured price per 1,000 pages (USD)
+          </text>
+          <text
+            className="pa-ax-title"
+            x={14}
+            y={(m.t + H - m.b) / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 14 ${(m.t + H - m.b) / 2})`}
+          >
+            Comparative score (1 to 10, mean, 95% CI)
+          </text>
+          {plotted.map((p) => {
+            const cx = sx(p.price);
+            const cy = sy(p.model.mean);
+            const right = cx < W - 230;
+            const tx = right ? cx + 14 : cx - 14;
+            const anchor = right ? "start" : "end";
+            return (
+              <g key={p.id}>
+                <line
+                  x1={cx}
+                  x2={cx}
+                  y1={sy(p.model.ci95[0])}
+                  y2={sy(p.model.ci95[1])}
+                  stroke={p.color}
+                  strokeWidth={2}
+                  opacity={0.45}
+                />
+                <circle cx={cx} cy={cy} r={7} fill={p.color} />
+                <text className="pa-rt-lbl" x={tx} y={cy - 6} textAnchor={anchor}>
+                  {p.name} <tspan className="pa-rt-score">{p.model.mean.toFixed(2)}</tspan>
+                </text>
+                <text className="pa-rt-sub" x={tx} y={cy + 10} textAnchor={anchor}>
+                  {p.model.version} · {usd(p.price)} / 1k pages
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <table className="pa-rt-table">
+        <thead>
+          <tr>
+            <th scope="col">Configuration</th>
+            <th scope="col">Exact version</th>
+            <th scope="col">settings</th>
+            <th scope="col" className="num">
+              $ / 1k pages
+            </th>
+            <th scope="col" className="num">
+              Score (95% CI)
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {arms.map((a) => {
+            const measured = a.model && a.model.listPricePer1k !== null && a.model.priceSource === "measured";
+            return (
+              <tr key={a.id}>
+                <td>
+                  <span className="pa-rt-dot" style={{ background: a.color }} aria-hidden="true" />
+                  {a.name}
+                </td>
+                <td>{a.model?.version ?? "r-1-mini + auto_route, hard pages to r-1 (API)"}</td>
+                <td className="mono">{`{${a.settings}}`}</td>
+                {a.model && measured ? (
+                  <>
+                    <td className="num">
+                      {usd(a.model.listPricePer1k ?? 0)}
+                      {a.model.routedShare !== undefined && (
+                        <span className="pa-rt-note"> · {Math.round(a.model.routedShare * 100)}% routed to r-1</span>
+                      )}
+                    </td>
+                    <td className="num">
+                      {a.model.mean.toFixed(2)}{" "}
+                      <span className="pa-rt-note">
+                        ({a.model.ci95[0].toFixed(2)} to {a.model.ci95[1].toFixed(2)})
+                      </span>
+                    </td>
+                  </>
+                ) : (
+                  <td className="pa-rt-pending" colSpan={2}>
+                    Awaiting a measured run on the same {summary.samples.toLocaleString("en-US")} pages
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <div className="pa-chart-footnote">
+        All points come from one evaluation ({summary.evaluation}) on {summary.dataset}, so they share pages, judge and prompt.
+        Scores are the comparative 1 to 10 mean, not a pairwise (PAIR) win rate. Price is measured from the Reducto API credits
+        these pages used; Auto Router bills each page at the rate of the model that parsed it.{" "}
+        <Go to="/methodology#sample">Methodology</Go>
+      </div>
+    </div>
   );
 };
 

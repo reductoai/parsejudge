@@ -14,6 +14,7 @@ const SECTIONS = [
   ["rule", "Why the rule is short"],
   ["report", "What a report shows"],
   ["review", "Checking the judge"],
+  ["sample", "The 2,000-page sample comparison"],
   ["limits", "Limits"],
   ["data", "Data handling"],
   ["prompt", "Judge prompt"],
@@ -92,8 +93,8 @@ export const Methodology = () => {
                 benchmark author's own system. Part of the score was about the exact files, not about reading them.
               </p>
               <p>
-                ParseJudge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick
-                the providers, and every parser is graded by the same blind judge under the same rules. The prompt and the scoring
+                ParseJudge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick the
+                providers, and every parser is graded by the same blind judge under the same rules. The prompt and the scoring
                 code are public, so anyone can check them or run them on their own machines.
               </p>
             </Section>
@@ -267,6 +268,38 @@ export const Methodology = () => {
                 Compare by page type, because a judge can be good on prose and weak on dense tables. If the disagreements follow a
                 pattern, change the prompt or the judge model and grade every page again. Do not edit scores by hand: a hand-fixed
                 result no longer comes from one rule and cannot be rerun.
+              </p>
+            </Section>
+
+            <Section id="sample">
+              <p>
+                The <a href="/parsearena">sample comparison</a> shows saved results on ParseArena v3 (
+                <code>parse/parsearena@20261026</code>): 2,000 single-page PDFs across six document types. It is graded the same
+                way as your own runs, blind and against the page image, but it is a separate evaluation:
+              </p>
+              <ul>
+                <li>
+                  <b>Quality</b> is a comparative score from 1 to 10. For each page the judge (gpt-6-astra, medium reasoning) sees
+                  every parser's output side by side with names hidden and order shuffled, grades all of them, and repeats this 3
+                  times. A parser's score is its mean over the 3 repeats and all 2,000 pages.
+                </li>
+                <li>
+                  <b>Head to head</b> counts, page by page, how often one parser's comparative score beat, tied or lost to
+                  another's.
+                </li>
+                <li>
+                  <b>Price</b> is per 1,000 pages. For Reducto it is measured from the API credits these pages used. Auto Router
+                  starts every page on r-1 mini and sends hard pages to r-1; each page bills at the rate of the model that parsed
+                  it, so its price depends on the share of pages routed. Other parsers show their published list price; vision
+                  LLMs billed per token have no fixed page price.
+                </li>
+              </ul>
+              <p>
+                Every number on that page, including the Reducto price vs. quality chart, comes from one evaluation, so all points
+                share the same pages, judge and prompt. Two kinds of number are not comparable with it. Scores from a run on your
+                own documents use ParseJudge's own judge and your pages, so a 9 there and a 9 here mean different things. A
+                pairwise (PAIR) win rate is the share of head-to-head matchups a parser wins, a different scale from the 1 to 10
+                mean, and is never plotted on the same axis.
               </p>
             </Section>
 
