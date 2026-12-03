@@ -335,7 +335,22 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [pending, setPending] = useState<ReadonlyArray<File> | null>(null);
   const [keyMenu, setKeyMenu] = useState<{ provider: string; anchor: HTMLElement; then: () => void } | null>(null);
   const [over, setOver] = useState(false);
-  const [showOwnFlow, setShowOwnFlow] = useState(false);
+  const [showOwnFlow, setShowOwnFlow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      (window.location.hash === "#own-documents" || new URLSearchParams(window.location.search).get("own") === "1"),
+  );
+  useEffect(() => {
+    if (!showOwnFlow) return;
+    if (
+      typeof window !== "undefined" &&
+      (window.location.hash === "#own-documents" || new URLSearchParams(window.location.search).get("own") === "1")
+    ) {
+      requestAnimationFrame(() =>
+        document.getElementById("own-documents")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    }
+  }, [showOwnFlow]);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadedPending = useRef(false);
   // Set by the sign-in link page: the files uploaded and presets chosen before sign-in.

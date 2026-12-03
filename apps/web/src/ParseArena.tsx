@@ -769,7 +769,7 @@ export const ParseArena = () => {
                 </p>
               </div>
               <div className="pa-head-actions">
-                <Go to="/" className="pa-cta">
+                <Go to="/?own=1#own-documents" className="pa-cta">
                   Test your own documents →
                 </Go>
                 <Go to="/methodology" className="pa-cta pa-cta-secondary">
@@ -1852,7 +1852,7 @@ export const ParseArena = () => {
                     </p>
                   </div>
                   <div className="pa-footer-cta-actions">
-                    <Go to="/" className="pa-cta is-plum">
+                    <Go to="/?own=1#own-documents" className="pa-cta is-plum">
                       Run on your own documents →
                     </Go>
                     <Go to="/methodology" className="pa-cta-secondary">
