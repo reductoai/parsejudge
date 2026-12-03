@@ -104,7 +104,6 @@ interface SamplePage {
   readonly industry: string;
   readonly industryLabel: string;
   readonly languages: ReadonlyArray<string>;
-  readonly difficulty: number | null;
   readonly visualCondition?: string;
   readonly sourceUrl: string;
   readonly image: string;
@@ -1642,8 +1641,8 @@ export const ParseArena = () => {
                           Inspect document outputs side by side
                         </h2>
                         <p className="pa-sec-sub">
-                          Representative sample pages from ParseArena v3, separate from the full 2,000-page dataset used for the
-                          rankings and charts above.
+                          24 pages picked from the same 2,000 pages behind the rankings and charts above, so you can compare the
+                          outputs directly.
                         </p>
                       </div>
                     </div>
@@ -1792,7 +1791,6 @@ export const ParseArena = () => {
                               <div className="pa-img-meta">
                                 Languages: {(currentSample.languages ?? []).join(", ") || "en"}
                                 {currentSample.visualCondition ? ` · Condition: ${currentSample.visualCondition}` : ""}
-                                {currentSample.difficulty !== null && ` · Difficulty: ${currentSample.difficulty}/10`}
                                 {currentSample.sourceUrl && (
                                   <>
                                     {" · "}
@@ -2112,7 +2110,7 @@ const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) =>
             Reducto price vs. quality
           </h2>
           <div className="pa-card-sub">
-            {summary.datasetName} v3 · {summary.samples.toLocaleString("en-US")} pages · Quality: comparative score, 1 to 10 (
+            {summary.datasetName} · {summary.samples.toLocaleString("en-US")} pages · Quality: comparative score, 1 to 10 (
             {summary.judge.model} judge, {summary.judge.reasoningEffort} reasoning, {summary.judge.repeats} repeats) · Price:
             measured $ per 1,000 pages
           </div>
