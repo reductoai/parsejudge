@@ -5420,6 +5420,19 @@
   .pjx .site-nav .site-user {
     min-width: 0;
   }
+}
+
+@media (max-width: 480px) {
+  .pjx .site-bar-in {
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .pjx .site-nav {
+    gap: 12px;
+  }
+  .pjx .site-nav .site-src {
+    display: none;
+  }
 
   .pjx .pv-row {
     grid-template-columns: 14px minmax(0, 1fr) auto;

@@ -1110,7 +1110,7 @@ export const ParseArena = () => {
                                 {subsetFilter === "all" ? "Score ↓" : "Selected ↓"}
                               </button>
                             </th>
-                            <th className="num">$/1k</th>
+                            <th className="num">$ / 1,000 pages</th>
                             {summary.subsets.map((sub) => (
                               <th key={sub.id} className={`num${subsetFilter === sub.id ? " is-active-col" : ""}`}>
                                 <button
@@ -2038,6 +2038,17 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
                 }}
               >
                 <circle cx={cx} cy={cy} r={isAct ? 6 : 5} fill={r.color} />
+                {Math.abs(ly - 4 - cy) > 6 && (
+                  <line
+                    x1={cx + (right ? 5 : -5)}
+                    y1={cy}
+                    x2={right ? cx + 8 : cx - 8}
+                    y2={ly - 4}
+                    stroke={r.color}
+                    strokeWidth={1}
+                    opacity={0.7}
+                  />
+                )}
                 <text
                   className={`pa-pt-lbl${isAct ? " is-active" : ""}`}
                   x={right ? cx + 10 : cx - 10}
@@ -2584,7 +2595,8 @@ const DocTypeChart = ({
             .filter((p): p is { x: number; y: number; v: number; sub: string } => p !== null);
           if (pts.length === 0) return null;
           const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-          const isSpot = spotlightRow === null || spotlightRow.model.id === row.model.id;
+          const muted = spotlightRow === null && checkedRows.length > 6 && row.model.provider !== "Reducto";
+          const isSpot = spotlightRow === null ? !muted : spotlightRow.model.id === row.model.id;
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: Clicking a model curve spotlights it and shows exact scores below.
             <g
@@ -2654,7 +2666,10 @@ const DocTypeChart = ({
           </div>
         </div>
       ) : (
-        <div className="pa-chart-hint">Click any model above to isolate its curve and view exact scores.</div>
+        <div className="pa-chart-hint">
+          {checkedRows.length > 6 ? "Reducto models are highlighted. " : ""}Click any model above to isolate its curve and view
+          exact scores.
+        </div>
       )}
     </>
   );
