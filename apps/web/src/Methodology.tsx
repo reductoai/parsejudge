@@ -274,32 +274,31 @@ export const Methodology = () => {
             <Section id="sample">
               <p>
                 The <a href="/parsearena">sample comparison</a> shows saved results on ParseArena (
-                <code>parse/parsearena@20261026</code>): 2,000 single-page PDFs across six document types. It is graded the same
-                way as your own runs, blind and against the page image, but it is a separate evaluation:
+                <code>parse/parsearena@20261026</code>): 2,000 single-page PDFs across six document types. It is graded by the
+                same judge as your own runs, so you can see how parsers do before you upload anything:
               </p>
               <ul>
                 <li>
-                  <b>Quality</b> is a comparative score from 1 to 10. For each page the judge (gpt-6-astra, medium reasoning) sees
-                  every parser's output side by side with names hidden and order shuffled, grades all of them, and repeats this 3
-                  times. A parser's score is its mean over the 3 repeats and all 2,000 pages.
+                  <b>Quality</b> is the ParseJudge score from 1 to 10 (judge compare-v4, gpt-6.1-sol, medium reasoning). For each
+                  page the judge sees every parser's output at once, with names hidden and order shuffled, and scores each against
+                  the page image, listing the errors it finds. A parse that fails scores 1. A parser's score is its mean over all
+                  2,000 pages, with a 95% confidence interval from resampling the pages.
                 </li>
                 <li>
-                  <b>Head to head</b> counts, page by page, how often one parser's comparative score beat, tied or lost to
-                  another's.
+                  <b>Head to head</b> counts, page by page, how often one parser's score beat, tied or lost to another's.
                 </li>
                 <li>
-                  <b>Price</b> is per 1,000 pages. For Reducto it is measured from the API credits these pages used. Auto Router
-                  starts every page on r-1 mini and sends hard pages to r-1; each page bills at the rate of the model that parsed
-                  it, so its price depends on the share of pages routed. Other parsers show their published list price; vision
-                  LLMs billed per token have no fixed page price.
+                  <b>Price</b> is per 1,000 pages. For r-1, r-1 mini and Auto Router it is measured from the API credits these
+                  pages used. Auto Router starts every page on r-1 mini and sends hard pages to r-1; each page bills at the rate
+                  of the model that parsed it, so its price depends on the share of pages routed. r-1 latest bills at the r-1
+                  rate. Other parsers show their published list price; vision LLMs billed per token have no fixed page price.
                 </li>
               </ul>
               <p>
-                Every number on that page, including the Reducto price vs. quality chart, comes from one evaluation, so all points
-                share the same pages, judge and prompt. Two kinds of number are not comparable with it. Scores from a run on your
-                own documents use ParseJudge's own judge and your pages, so a 9 there and a 9 here mean different things. A
-                pairwise (PAIR) win rate is the share of head-to-head matchups a parser wins, a different scale from the 1 to 10
-                mean, and is never plotted on the same axis.
+                Every number on that page, including the Reducto price vs. quality chart, comes from one judging pass, so all
+                points share the same pages, judge and prompt. A score from a run on your own documents uses the same scale, but
+                on your pages, so compare parsers within one run rather than across the two. A pairwise (PAIR) win rate is the
+                share of head-to-head matchups a parser wins, a different scale from the 1 to 10 mean, and is not shown here.
               </p>
             </Section>
 

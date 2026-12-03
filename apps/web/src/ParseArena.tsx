@@ -70,7 +70,8 @@ interface SummaryData {
     readonly model: string;
     readonly reasoningEffort: string;
     readonly repeats: number;
-    readonly promptDate: string;
+    readonly version?: string | null;
+    readonly promptDate: string | null;
     readonly tier: string;
   };
   readonly subsets: ReadonlyArray<SubsetInfo>;
@@ -313,7 +314,9 @@ export const ParseArena = () => {
         setSelectedIds(top5);
 
         const reducto = sum.models.find((m) => m.provider === "Reducto")?.id ?? sum.models[0]?.id ?? "";
+        const stable = reducto === "reducto-r1-latest" ? sum.models.find((m) => m.id === "reducto-r1")?.id : undefined;
         const second =
+          stable ??
           sum.models.find((m) => m.id !== reducto && top5.includes(m.id))?.id ??
           sum.models.find((m) => m.id !== reducto)?.id ??
           "";
@@ -2079,7 +2082,12 @@ const TRADEOFF_ARMS = [
   { id: "reducto-auto-router", name: "Auto Router", settings: '"model": "r-1-mini", "auto_route": true', color: "#d9661f" },
 ] as const;
 
-/** Reducto's own configurations on one evaluation: measured price against comparative quality. */
+const judgeLabel = (j: SummaryData["judge"]) =>
+  `${j.version ? `ParseJudge ${j.version}, ` : ""}${j.model} judge, ${j.reasoningEffort} reasoning, ${
+    j.repeats === 1 ? "1 call per page" : `${j.repeats} repeats`
+  }`;
+
+/** Reducto's own configurations on one evaluation: measured price against ParseJudge score. */
 const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) => {
   const arms = TRADEOFF_ARMS.map((arm) => ({ ...arm, model: summary.models.find((m) => m.id === arm.id) }));
   const plotted = arms.flatMap((a) =>
@@ -2110,9 +2118,8 @@ const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) =>
             Reducto price vs. quality
           </h2>
           <div className="pa-card-sub">
-            {summary.datasetName} · {summary.samples.toLocaleString("en-US")} pages · Quality: comparative score, 1 to 10 (
-            {summary.judge.model} judge, {summary.judge.reasoningEffort} reasoning, {summary.judge.repeats} repeats) · Price:
-            measured $ per 1,000 pages
+            {summary.datasetName} · {summary.samples.toLocaleString("en-US")} pages · Quality: ParseJudge score, 1 to 10 (
+            {judgeLabel(summary.judge)}) · Price: measured $ per 1,000 pages
           </div>
         </div>
       </div>
@@ -2141,7 +2148,7 @@ const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) =>
             textAnchor="middle"
             transform={`rotate(-90 14 ${(m.t + H - m.b) / 2})`}
           >
-            Comparative score (1 to 10, mean, 95% CI)
+            ParseJudge score (1 to 10, mean, 95% CI)
           </text>
           {plotted.map((p) => {
             const cx = sx(p.price);
@@ -2224,9 +2231,9 @@ const ReductoTradeoffChart = ({ summary }: { readonly summary: SummaryData }) =>
       </table>
       <div className="pa-chart-footnote">
         All points come from one evaluation ({summary.evaluation}) on {summary.dataset}, so they share pages, judge and prompt.
-        Scores are the comparative 1 to 10 mean, not a pairwise (PAIR) win rate. Price is measured from the Reducto API credits
-        these pages used; Auto Router bills each page at the rate of the model that parsed it.{" "}
-        <Go to="/methodology#sample">Methodology</Go>
+        Scores are the mean ParseJudge score from 1 to 10, the same judge as a run on your own documents, not a pairwise (PAIR)
+        win rate. Price is measured from the Reducto API credits these pages used; Auto Router bills each page at the rate of the
+        model that parsed it. <Go to="/methodology#sample">Methodology</Go>
       </div>
     </div>
   );

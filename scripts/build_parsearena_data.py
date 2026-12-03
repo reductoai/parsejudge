@@ -49,7 +49,7 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "label": "Reducto r-1 latest",
         "provider": "Reducto",
         "category": "Parser",
-        "version": "r-1-latest · 20261119 weights (API)",
+        "version": "r-1-latest · 20261119 weights",
         "listPricePer1k": 10.0,
     },
     "reducto-auto-router": {
@@ -224,6 +224,24 @@ def load_sample_metadata(samples_path: Path) -> dict[str, dict[str, Any]]:
     return meta
 
 
+# Arms whose evalkit ids differ from the ids the page uses.
+MODEL_ALIASES: dict[str, str] = {
+    "ek_fpp_35b_rlb35_s500_rlb35s500_1120_routed": "reducto-r1-latest",
+    "reducto-r1-mini-auto-route": "reducto-auto-router",
+}
+
+
+def load_results(run_dir: Path) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return (results, per-model stats, per-model config) for an evalkit comparative or ParseJudge (compare-v4) run."""
+    results = json.loads((run_dir / "results.json").read_text())
+    if "results" in results:
+        stats, cfgs = results["results"]["models"], results["models"]
+    else:
+        stats = cfgs = {m: {**v, "ok": v.get("n", results["samples"]) - v.get("failed", 0)} for m, v in results["models"].items()}
+    alias = lambda m: MODEL_ALIASES.get(m, m)  # noqa: E731
+    return results, {alias(m): v for m, v in stats.items()}, {alias(m): v for m, v in cfgs.items()}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", type=Path, required=True)
@@ -235,19 +253,22 @@ def main() -> None:
         type=Path,
         help='JSON of {model_id: {"per1k": usd, "routedShare": 0-1 or null}} from API credits; overrides list price',
     )
+    parser.add_argument(
+        "--keep-samples",
+        type=Path,
+        help="Existing samples.json whose page ids to keep for the inspector instead of picking new ones",
+    )
     args = parser.parse_args()
     measured: dict[str, dict[str, Any]] = json.loads(args.measured_costs.read_text()) if args.measured_costs else {}
 
-    results = json.loads((args.run_dir / "results.json").read_text())
-    model_ids = sorted(
-        results["results"]["models"].keys(),
-        key=lambda m: -results["results"]["models"][m]["mean"],
-    )
+    results, model_stats, model_cfgs = load_results(args.run_dir)
+    model_ids = sorted(model_stats.keys(), key=lambda m: -model_stats[m]["mean"])
+    raw_ids = {MODEL_ALIASES.get(m, m): m for m in json.loads((args.run_dir / "results.json").read_text())["models"]}
 
-    ref_model = next(m for m in model_ids if results["models"][m]["ok"] == results["samples"])
+    ref_model = next(m for m in model_ids if model_cfgs[m]["ok"] == results["samples"])
     cache_dir = Path("/tmp/parsearena_samples_cache")
     cache_dir.mkdir(parents=True, exist_ok=True)
-    sample_paths = {m: resolve_samples_jsonl(args.run_dir, m, results["models"][m], cache_dir) for m in model_ids}
+    sample_paths = {m: resolve_samples_jsonl(args.run_dir, raw_ids.get(m, m), model_cfgs[m], cache_dir) for m in model_ids}
     sample_meta = load_sample_metadata(sample_paths[ref_model])
 
     # Parse all 6,000 judge rows (2,000 samples x 3 repeats)
@@ -258,7 +279,7 @@ def main() -> None:
         for line in f:
             row = json.loads(line)
             sid = row["sample_id"]
-            scores = row["score"]
+            scores = {MODEL_ALIASES.get(m, m): sc for m, sc in row["score"].items()}
             for m, sc in scores.items():
                 per_sample_repeats[sid][m].append(float(sc))
             for i, a in enumerate(model_ids):
@@ -292,8 +313,8 @@ def main() -> None:
 
     model_summaries = []
     for m in model_ids:
-        res_m = results["results"]["models"][m]
-        cfg_m = results["models"][m]
+        res_m = model_stats[m]
+        cfg_m = model_cfgs[m]
         meta_m = MODEL_META.get(
             m,
             {"label": m, "provider": m.split("_")[0], "category": "Parser", "version": m, "listPricePer1k": None},
@@ -349,8 +370,10 @@ def main() -> None:
             head_to_head.append({"modelId": a, "opponentId": b, "wins": w, "ties": t, "losses": l})
 
     # Select stratified inspectable pages (per_subset per subset, diverse industries, high spread)
-    selected_ids: list[str] = []
-    for sub in SUBSET_INFO:
+    selected_ids: list[str] = (
+        [x["id"] for x in json.loads(args.keep_samples.read_text())] if args.keep_samples else []
+    )
+    for sub in [] if args.keep_samples else SUBSET_INFO:
         candidates = []
         for sid, sm in sample_meta.items():
             if sm["subset"] != sub or sid not in per_sample_mean:
@@ -458,9 +481,10 @@ def main() -> None:
         "judge": {
             "type": results["judge"]["type"],
             "model": results["judge"]["model"],
-            "reasoningEffort": results["judge"]["reasoning_effort"],
+            "version": results["judge"].get("version"),
+            "reasoningEffort": results["judge"].get("reasoning_effort") or results["judge"].get("reasoningEffort"),
             "repeats": results["judge"]["repeats"],
-            "promptDate": results["judge"]["prompt_date"],
+            "promptDate": results["judge"].get("prompt_date"),
             "tier": results["judge"]["tier"],
         },
         "subsets": [
@@ -471,6 +495,19 @@ def main() -> None:
         "headToHead": head_to_head,
     }
 
+    subset_ids = list(SUBSET_INFO)
+    industry_ids = list(INDUSTRY_LABELS)
+    page_rows = [
+        [
+            subset_ids.index(sample_meta[sid]["subset"]),
+            industry_ids.index(sample_meta[sid]["industry"]),
+            [round(per_sample_mean[sid][m], 2) if m in per_sample_mean[sid] else None for m in model_ids],
+            sid if sid in selected_set else None,
+        ]
+        for sid in sorted(per_sample_mean)
+    ]
+    pages_payload = {"modelIds": model_ids, "subsetIds": subset_ids, "industryIds": industry_ids, "rows": page_rows}
+    (args.out / "pages.json").write_text(json.dumps(pages_payload, separators=(",", ":")) + "\n")
     (args.out / "summary.json").write_text(json.dumps(summary_payload, indent=2) + "\n")
     (args.out / "samples.json").write_text(json.dumps(samples_payload, separators=(",", ":")) + "\n")
     print(f"Wrote {args.out / 'summary.json'} ({len(model_summaries)} models) and {len(samples_payload)} inspectable samples.")
