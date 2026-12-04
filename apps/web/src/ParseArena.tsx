@@ -1993,10 +1993,10 @@ const ReductoTradeoffChart = ({
             const near = plotted.find(
               (q) => q.id !== p.id && Math.abs(sx(q.price) - cx) < 60 && Math.abs(sy(q.model.mean) - cy) < 40,
             );
-            const right = near ? sy(near.model.mean) < cy : cx < W - 150;
+            const right = cx < W - 150;
             const lx = right ? cx + 14 : cx - 14;
             const la = right ? "start" : "end";
-            const ly = cy - 4;
+            const ly = !near ? cy - 4 : sy(near.model.mean) > cy ? cy - 26 : cy + 10;
             return (
               <g key={p.id}>
                 <line
