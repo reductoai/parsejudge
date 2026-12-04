@@ -1742,7 +1742,7 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
       let ly = cy + 4;
       for (const p of placed) if (Math.abs(p - ly) < 16) ly = p + 16;
       placed.push(ly);
-      const right = cx < W - 210;
+      const right = cx < W - 280;
       return { r, cx, cy, ly, right };
     });
 
