@@ -1242,10 +1242,6 @@ export const ParseArena = () => {
                   )}
                 </section>
 
-                <section className="pa-section" id="reducto-tradeoff" aria-labelledby="pa-rt-h">
-                  <ReductoTradeoffChart summary={summary} selected={selectedSet} />
-                </section>
-
                 {/* 3. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
                 <section className="pa-section rp-card pa-report-card" aria-labelledby="pa-h2h-h">
                   <div className="rp-sec-h pa-sec-h-wrap">
@@ -1714,9 +1710,9 @@ export const ParseArena = () => {
 const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedModelRow> }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverRow, setHoverRow] = useState<{ row: ComputedModelRow; xPct: number; yPct: number } | null>(null);
-  const W = 500;
-  const H = 228;
-  const m = { l: 42, r: 18, t: 10, b: 42 };
+  const W = 920;
+  const H = 290;
+  const m = { l: 48, r: 44, t: 16, b: 44 };
   const prices = rows.map((r) => r.model.listPricePer1k ?? 1);
   const minP = Math.min(...prices);
   const maxP = Math.max(...prices);
@@ -1744,9 +1740,9 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
       const cx = sx(r.model.listPricePer1k ?? 1);
       const cy = sy(r.sliceMean);
       let ly = cy + 4;
-      for (const p of placed) if (Math.abs(p - ly) < 15) ly = p + 15;
+      for (const p of placed) if (Math.abs(p - ly) < 16) ly = p + 16;
       placed.push(ly);
-      const right = cx < W - 115;
+      const right = cx < W - 210;
       return { r, cx, cy, ly, right };
     });
 
@@ -1854,254 +1850,6 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
         </div>
       )}
     </>
-  );
-};
-
-const TRADEOFF_ARMS = [
-  { id: "reducto-r1", name: "r-1", settings: '"model": "r-1"', color: "#4b2580", latest: false, stableId: null },
-  {
-    id: "reducto-r1-latest",
-    name: "r-1 latest",
-    settings: '"model": "r-1-latest"',
-    color: "#4b2580",
-    latest: true,
-    stableId: "reducto-r1",
-  },
-  { id: "reducto-r1-mini", name: "r-1 mini", settings: '"model": "r-1-mini"', color: "#a27fd6", latest: false, stableId: null },
-  {
-    id: "reducto-r1-mini-latest",
-    name: "r-1 mini latest",
-    settings: '"model": "r-1-mini-latest"',
-    color: "#a27fd6",
-    latest: true,
-    stableId: "reducto-r1-mini",
-  },
-  {
-    id: "reducto-auto-router",
-    name: "Auto Router",
-    settings: '"model": "r-1-mini", "auto_route": true',
-    color: "#d9661f",
-    latest: false,
-    stableId: null,
-  },
-  {
-    id: "reducto-auto-router-latest",
-    name: "Auto Router latest",
-    settings: '"model": "r-1-mini-latest", "auto_route": true',
-    color: "#d9661f",
-    latest: true,
-    stableId: "reducto-auto-router",
-  },
-] as const;
-
-const judgeLabel = (j: SummaryData["judge"]) =>
-  `${j.version ? `ParseJudge ${j.version}, ` : ""}${j.model} judge, ${j.reasoningEffort} reasoning, ${
-    j.repeats === 1 ? "1 call per page" : `${j.repeats} repeats`
-  }`;
-
-/** Reducto's own configurations on one evaluation: measured price against ParseJudge score. */
-const ReductoTradeoffChart = ({
-  summary,
-  selected,
-}: {
-  readonly summary: SummaryData;
-  readonly selected: ReadonlySet<string>;
-}) => {
-  const arms = TRADEOFF_ARMS.map((arm) => ({
-    ...arm,
-    model: summary.models.find((m) => m.id === arm.id),
-  })).filter((arm) => !arm.model || selected.has(arm.id));
-  const plotted = arms.flatMap((a) =>
-    a.model && a.model.listPricePer1k !== null ? [{ ...a, model: a.model, price: a.model.listPricePer1k }] : [],
-  );
-  const progress = plotted.flatMap((p) => {
-    const from = p.stableId ? plotted.find((q) => q.id === p.stableId) : undefined;
-    return from ? [{ id: p.id, from, to: p }] : [];
-  });
-  const W = 760;
-  const H = 340;
-  const m = { l: 56, r: 28, t: 18, b: 52 };
-  const maxX = 13;
-  const lows = plotted.map((p) => p.model.ci95[0]);
-  const highs = plotted.map((p) => p.model.ci95[1]);
-  const y0 = Math.floor((Math.min(...lows, 10) - 0.15) * 4) / 4;
-  const y1 = Math.min(10, Math.ceil((Math.max(...highs, y0 + 0.5) + 0.15) * 4) / 4);
-  const sx = (p: number) => m.l + (p / maxX) * (W - m.l - m.r);
-  const sy = (v: number) => m.t + ((y1 - v) / (y1 - y0 || 1)) * (H - m.t - m.b);
-  const yTicks: number[] = [];
-  for (let v = Math.ceil(y0 * 4) / 4; v <= y1 + 1e-9; v += 0.25) yTicks.push(Math.round(v * 100) / 100);
-  const xTicks = [0, 2, 4, 6, 8, 10, 12];
-  const usd = (n: number) => `$${n.toFixed(2)}`;
-
-  return (
-    <div className="rp-card pa-chart-card pa-rt-card">
-      <div className="pa-card-head">
-        <div>
-          <h2 id="pa-rt-h" className="rp-chart-t">
-            Reducto price vs. quality, stable vs. latest
-          </h2>
-          <div className="pa-card-sub">
-            {summary.datasetName} · {summary.samples.toLocaleString("en-US")} pages · Quality: ParseJudge score, 1 to 10 (
-            {judgeLabel(summary.judge)}) · Price: $ per 1,000 pages, measured where marked · Arrows: stable to latest
-          </div>
-        </div>
-      </div>
-      <div className="pa-svg-stage">
-        <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Reducto price versus quality">
-          {yTicks.map((v) => (
-            <g key={v}>
-              <line className={v === yTicks[0] ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
-              <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
-                {v.toFixed(2)}
-              </text>
-            </g>
-          ))}
-          {xTicks.map((t) => (
-            <text key={t} className="pa-ax-txt" x={sx(t)} y={H - m.b + 18} textAnchor="middle">
-              ${t}
-            </text>
-          ))}
-          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 8} textAnchor="middle">
-            Price per 1,000 pages (USD)
-          </text>
-          <text
-            className="pa-ax-title"
-            x={14}
-            y={(m.t + H - m.b) / 2}
-            textAnchor="middle"
-            transform={`rotate(-90 14 ${(m.t + H - m.b) / 2})`}
-          >
-            ParseJudge score (1 to 10, mean, 95% CI)
-          </text>
-          <defs>
-            <marker id="pa-rt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-              <path d="M0 0 L10 5 L0 10 z" fill="#6b6b6b" />
-            </marker>
-          </defs>
-          {progress.map(({ id, from, to }) => {
-            const x1 = sx(from.price);
-            const y1a = sy(from.model.mean);
-            const x2 = sx(to.price);
-            const y2a = sy(to.model.mean);
-            const len = Math.hypot(x2 - x1, y2a - y1a) || 1;
-            if (len < 30) return null;
-            const ux = (x2 - x1) / len;
-            const uy = (y2a - y1a) / len;
-            return (
-              <line
-                key={`arrow-${id}`}
-                x1={x1 + ux * 9}
-                y1={y1a + uy * 9}
-                x2={x2 - ux * 10}
-                y2={y2a - uy * 10}
-                stroke="#6b6b6b"
-                strokeWidth={1.5}
-                strokeDasharray="4 3"
-                markerEnd="url(#pa-rt-arrow)"
-              />
-            );
-          })}
-          {plotted.map((p) => {
-            const cx = sx(p.price);
-            const cy = sy(p.model.mean);
-            const near = plotted.find(
-              (q) => q.id !== p.id && Math.abs(sx(q.price) - cx) < 60 && Math.abs(sy(q.model.mean) - cy) < 40,
-            );
-            const right = cx < W - 150;
-            const lx = right ? cx + 14 : cx - 14;
-            const la = right ? "start" : "end";
-            const ly = !near ? cy - 4 : sy(near.model.mean) > cy ? cy - 26 : cy + 10;
-            return (
-              <g key={p.id}>
-                <line
-                  x1={cx}
-                  x2={cx}
-                  y1={sy(p.model.ci95[0])}
-                  y2={sy(p.model.ci95[1])}
-                  stroke={p.color}
-                  strokeWidth={2}
-                  opacity={0.45}
-                />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={7}
-                  fill={p.latest ? "#fff" : p.color}
-                  stroke={p.color}
-                  strokeWidth={p.latest ? 2.5 : 0}
-                />
-                <text className="pa-rt-lbl" x={lx} y={ly} textAnchor={la}>
-                  {p.name} <tspan className="pa-rt-score">{p.model.mean.toFixed(2)}</tspan>
-                </text>
-                <text className="pa-rt-sub" x={lx} y={ly + 16} textAnchor={la}>
-                  {usd(p.price)} / 1k {p.model.priceSource === "measured" ? "measured" : "list"}
-                  {p.model.routedShare !== undefined && ` · ${Math.round(p.model.routedShare * 100)}% to r-1`}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <table className="pa-rt-table">
-        <thead>
-          <tr>
-            <th scope="col">Configuration</th>
-            <th scope="col">Exact version</th>
-            <th scope="col">settings</th>
-            <th scope="col" className="num">
-              $ / 1k pages
-            </th>
-            <th scope="col" className="num">
-              Score (95% CI)
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {arms.map((a) => {
-            const priced = a.model && a.model.listPricePer1k !== null;
-            return (
-              <tr key={a.id}>
-                <td>
-                  <span className="pa-rt-dot" style={{ background: a.color }} aria-hidden="true" />
-                  {a.name}
-                </td>
-                <td>{a.model?.version ?? "Not scored yet"}</td>
-                <td className="mono">{`{${a.settings}}`}</td>
-                {a.model && priced ? (
-                  <>
-                    <td className="num">
-                      {usd(a.model.listPricePer1k ?? 0)}
-                      {a.model.priceSource !== "measured" && <span className="pa-rt-note"> list</span>}
-                      {a.model.routedShare !== undefined && (
-                        <span className="pa-rt-note"> · {Math.round(a.model.routedShare * 100)}% routed to r-1</span>
-                      )}
-                    </td>
-                    <td className="num">
-                      {a.model.mean.toFixed(2)}{" "}
-                      <span className="pa-rt-note">
-                        ({a.model.ci95[0].toFixed(2)} to {a.model.ci95[1].toFixed(2)})
-                      </span>
-                    </td>
-                  </>
-                ) : (
-                  <td className="pa-rt-pending" colSpan={2}>
-                    Awaiting a run on the same {summary.samples.toLocaleString("en-US")} pages
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <div className="pa-chart-footnote">
-        All points come from one evaluation ({summary.evaluation}) on {summary.dataset}, so they share pages, judge and prompt.
-        Scores are the mean ParseJudge score from 1 to 10, the same judge as a run on your own documents, not a pairwise (PAIR)
-        win rate. Price is measured from the Reducto API credits these pages used, except where marked list (a stored parse of the
-        same weights, billed at the same rate). Auto Router bills each page at the rate of the model that parsed it. Hollow points
-        are the latest versions; dashed arrows run from each stable version to its latest version where the points are apart.{" "}
-        <Go to="/methodology#sample">Methodology</Go>
-      </div>
-    </div>
   );
 };
 
@@ -2285,9 +2033,9 @@ const DocTypeChart = ({
   readonly onSelectSubset: (subsetId: string) => void;
 }) => {
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
-  const W = 500;
-  const H = 232;
-  const m = { l: 42, r: 16, t: 14, b: 40 };
+  const W = 920;
+  const H = 260;
+  const m = { l: 48, r: 32, t: 16, b: 44 };
   const allVals = series.flatMap((s) => s.means.map((x) => x.mean).filter((v): v is number => v !== null));
   const minScore = allVals.length > 0 ? Math.max(1, Math.floor(Math.min(...allVals)) - 1) : 5;
   const stepX = series.length > 1 ? (W - m.l - m.r) / (series.length - 1) : 0;
