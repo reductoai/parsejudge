@@ -1112,10 +1112,10 @@ export const ParseArena = () => {
                                       <div className="pa-model-cell">
                                         <span className="pa-model-name">
                                           {m.label}
-                                          <span className={`pa-tag ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
+                                          <span className={`pa-badge ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
                                           {m.failed > 0 && (
                                             <span
-                                              className="pa-tag fail"
+                                              className="pa-badge warn"
                                               title={`${m.failed} pages failed to parse and were scored as empty output`}
                                             >
                                               {m.failed} failed
