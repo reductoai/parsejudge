@@ -1019,6 +1019,20 @@ export const ParseArena = () => {
                           All ({rankedRows.length})
                         </button>
                       </div>
+                      {(filteredSamples[0] ?? samples[0]) && (
+                        <button
+                          type="button"
+                          className="btn primary pa-inspect-all"
+                          onClick={() => {
+                            const first = filteredSamples[0] ?? samples[0];
+                            if (!first) return;
+                            openViewer(first.id, checkedRows[0]?.model.id, checkedRows[1]?.model.id);
+                          }}
+                        >
+                          <span className="btn-label">Inspect all pages</span>
+                          <Icon name="arrow-right" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
