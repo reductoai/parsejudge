@@ -1,10 +1,10 @@
-import DOMPurify from "dompurify";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { currentUser } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
-import { parseMarkdown, renderMath, wrapRawMath } from "./math.ts";
 import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
 import { ProviderMark } from "./ProviderMark.tsx";
+import { navigate } from "./router.ts";
+import { SAMPLE_BASE, SAMPLE_PAIR_KEY } from "./sampleRun.ts";
 
 const scoreTier = (score: number): "high" | "mid" | "warn" | "low" =>
   score >= 9.0 ? "high" : score >= 8.5 ? "mid" : score >= 8.0 ? "warn" : "low";
@@ -176,13 +176,6 @@ const shortSubsetLabel = (s: SubsetInfo) => {
   return map[s.id] ?? s.label;
 };
 
-const scoreTone = (s: number | null) => {
-  if (s === null) return "low";
-  if (s >= 8.5) return "good";
-  if (s >= 6.5) return "mid";
-  return "low";
-};
-
 const medianOf = (nums: ReadonlyArray<number>): number | null => {
   if (nums.length === 0) return null;
   const sorted = [...nums].sort((a, b) => a - b);
@@ -222,42 +215,6 @@ interface DisagreePageItem {
   readonly worstId: string;
 }
 
-const cellBreaks = (html: string) =>
-  html.replace(
-    /(<t[dh]\b[^>]*>)([\s\S]*?)(?=<\/t[dh]>)/gi,
-    (_, open: string, body: string) =>
-      open + body.replace(/(\S)\n(?=[^\s<])|([^\s>])\n(?=<(?!\/?(?:t[dhr]|table|thead|tbody|tfoot)\b)[a-z])/g, "$1$2<br>"),
-  );
-
-const preprocessParserMarkdown = (md: string) =>
-  md
-    .replace(/<checked\s*\/?>/gi, "☑ ")
-    .replace(/<unchecked\s*\/?>/gi, "☐ ")
-    .replace(/!\[([^\]]*)\]\((?!https?:\/\/)[^)]*\)/g, (_, alt: string) => (alt.trim() ? `[Figure: ${alt.trim()}]` : "[Figure]"))
-    .replace(/<img\b[^>]*>/gi, (tag) => {
-      const m = /\balt=(?:"([^"]*)"|'([^']*)')/i.exec(tag);
-      const alt = (m?.[1] ?? m?.[2] ?? "").trim();
-      return alt ? `[Figure: ${alt}]` : "[Figure]";
-    });
-
-const RenderedMarkdown = ({ md }: { readonly md: string }) => {
-  const html = useMemo(
-    () =>
-      DOMPurify.sanitize(cellBreaks(parseMarkdown(preprocessParserMarkdown(md || "*(empty output)*"))), {
-        FORBID_TAGS: ["img"],
-      }),
-    [md],
-  );
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (ref.current === null) return;
-    ref.current.innerHTML = html;
-    wrapRawMath(ref.current);
-    void renderMath(ref.current);
-  }, [html]);
-  return <div ref={ref} className="pa-md" />;
-};
-
 export const ParseArena = () => {
   usePage("parsearena");
   const user = currentUser();
@@ -286,13 +243,6 @@ export const ParseArena = () => {
 
   // Output inspector (below overview charts)
   const [inspectSubset, setInspectSubset] = useState<string>("all");
-  const [sampleId, setSampleId] = useState<string>("");
-  const [modelA, setModelA] = useState<string>("");
-  const [modelB, setModelB] = useState<string>("");
-  const [rawA, setRawA] = useState(false);
-  const [rawB, setRawB] = useState(false);
-  const [imgZoom, setImgZoom] = useState<"fit" | number>("fit");
-  const inspectorRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     Promise.all([
@@ -311,7 +261,6 @@ export const ParseArena = () => {
         setSummary(sum);
         setPagesData(pgs);
         setSamples(smps);
-        if (smps[0]) setSampleId(smps[0].id);
 
         // Preselect the top 5 plus every Reducto model so all of them show in the charts
         const top5 = sum.models.slice(0, 5).map((m) => m.id);
@@ -326,8 +275,6 @@ export const ParseArena = () => {
           "";
         setH2hA(reducto);
         setH2hB(second);
-        setModelA(reducto);
-        setModelB(second);
       })
       .catch((e) => setLoadError(String(e)));
   }, []);
@@ -707,36 +654,24 @@ export const ParseArena = () => {
     [samples, inspectSubset],
   );
 
-  const currentSample = useMemo(
-    () => filteredSamples.find((s) => s.id === sampleId) ?? filteredSamples[0] ?? null,
-    [filteredSamples, sampleId],
-  );
+  // Sample pages open the same full-page viewer as an own-document run, with this pair side by side
+  const openViewer = (pageId: string, a?: string, b?: string) => {
+    if (a && b && a !== b) localStorage.setItem(SAMPLE_PAIR_KEY, JSON.stringify([a, b]));
+    navigate(`${SAMPLE_BASE}/p/${pageId}`);
+  };
 
   const jumpToInspectModel = (id: string) => {
-    setModelA(id);
-    if (modelB === id && summary) {
-      const other = summary.models.find((m) => m.id !== id)?.id;
-      if (other) setModelB(other);
-    }
-    inspectorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    inspectorRef.current?.focus({ preventScroll: true });
+    const page =
+      samples.find((s) => (subsetFilter === "all" || s.subset === subsetFilter) && s.outputs[id] !== undefined) ??
+      samples.find((s) => s.outputs[id] !== undefined);
+    if (!page) return;
+    const rival = Object.entries(page.scores)
+      .filter(([m, sc]) => m !== id && typeof sc === "number")
+      .sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0))[0]?.[0];
+    openViewer(page.id, id, rival);
   };
 
-  const jumpToInspectPage = (id: string, bestId?: string, worstId?: string) => {
-    setInspectSubset("all");
-    setSampleId(id);
-    if (bestId) setModelA(bestId);
-    if (worstId && worstId !== bestId) setModelB(worstId);
-    inspectorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    inspectorRef.current?.focus({ preventScroll: true });
-  };
-
-  const outA = currentSample?.outputs[modelA] ?? null;
-  const outB = currentSample?.outputs[modelB] ?? null;
-  const scoreA = currentSample?.scores[modelA] ?? null;
-  const scoreB = currentSample?.scores[modelB] ?? null;
-  const repeatsA = currentSample?.repeats[modelA] ?? [];
-  const repeatsB = currentSample?.repeats[modelB] ?? [];
+  const jumpToInspectPage = (id: string, bestId?: string, worstId?: string) => openViewer(id, bestId, worstId);
 
   const activeSliceLabel = useMemo(() => {
     const parts: string[] = [];
@@ -1557,7 +1492,7 @@ export const ParseArena = () => {
                                     item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)
                                   }
                                 >
-                                  <span className="pa-dg-jump-go">Inspect ↓</span>
+                                  <span className="pa-dg-jump-go">Inspect →</span>
                                   <span className="mono">{item.inspectableId}</span>
                                   <span className="pa-dg-jump-sep" aria-hidden="true">
                                     |
@@ -1639,278 +1574,95 @@ export const ParseArena = () => {
                   )}
                 </section>
 
-                {/* 5. Document-output inspection (placed below overview charts; clearly distinguished from 2,000-page ranking) */}
+                {/* 5. Sample pages: each opens the same full-page viewer as an own-document run */}
                 {samples.length > 0 && (
-                  <section className="pa-section" aria-labelledby="pa-inspect-h" ref={inspectorRef} tabIndex={-1}>
+                  <section className="pa-section" aria-labelledby="pa-inspect-h">
                     <div className="pa-sec-head">
                       <div>
                         <h2 id="pa-inspect-h" className="pa-sec-title">
                           Inspect document outputs side by side
                         </h2>
                         <p className="pa-sec-sub">
-                          24 pages picked from the same 2,000 pages behind the rankings and charts above, so you can compare the
-                          outputs directly.
+                          {samples.length} pages from the same 2,000 behind the rankings above. Open a page to compare any two
+                          models next to the original, with the judge's score and issues for each.
                         </p>
                       </div>
                     </div>
 
-                    <div className="pa-inspector">
-                      <div className="pa-inspector-bar">
-                        <div className="pa-tabs" role="tablist" aria-label="Sample document type">
+                    <div className="pa-inspector-bar">
+                      <div className="pa-tabs" role="tablist" aria-label="Sample document type">
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={inspectSubset === "all"}
+                          className={`pa-tab${inspectSubset === "all" ? " is-active" : ""}`}
+                          onClick={() => setInspectSubset("all")}
+                        >
+                          All <span className="cnt">{samples.length}</span>
+                        </button>
+                        {summary.subsets.map((s) => (
                           <button
+                            key={s.id}
                             type="button"
                             role="tab"
-                            aria-selected={inspectSubset === "all"}
-                            className={`pa-tab${inspectSubset === "all" ? " is-active" : ""}`}
-                            onClick={() => {
-                              setInspectSubset("all");
-                              if (samples[0]) setSampleId(samples[0].id);
-                            }}
+                            aria-selected={inspectSubset === s.id}
+                            className={`pa-tab${inspectSubset === s.id ? " is-active" : ""}`}
+                            onClick={() => setInspectSubset(s.id)}
                           >
-                            All <span className="cnt">{samples.length}</span>
+                            {s.label}
                           </button>
-                          {summary.subsets.map((s) => (
-                            <button
-                              key={s.id}
-                              type="button"
-                              role="tab"
-                              aria-selected={inspectSubset === s.id}
-                              className={`pa-tab${inspectSubset === s.id ? " is-active" : ""}`}
-                              onClick={() => {
-                                setInspectSubset(s.id);
-                                const first = samples.find((x) => x.subset === s.id);
-                                if (first) setSampleId(first.id);
-                              }}
-                            >
-                              {s.label}
-                            </button>
-                          ))}
-                        </div>
-
-                        <select
-                          className="pa-select"
-                          aria-label="Select inspectable sample page"
-                          value={currentSample?.id ?? ""}
-                          onChange={(e) => setSampleId(e.target.value)}
-                        >
-                          {filteredSamples.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.id} · {s.subsetLabel} · {s.industryLabel}
-                            </option>
-                          ))}
-                        </select>
+                        ))}
                       </div>
+                    </div>
 
-                      {currentSample && (
-                        <>
-                          <div className="pa-sample-scores">
-                            {summary.models.map((m) => {
-                              const sc = currentSample.scores[m.id];
-                              const isA = modelA === m.id;
-                              const isB = modelB === m.id;
-                              return (
-                                <button
-                                  key={m.id}
-                                  type="button"
-                                  className={`pa-score-chip${isA ? " is-a" : ""}${isB ? " is-b" : ""}`}
-                                  onClick={(e) => {
-                                    if (e.shiftKey) setModelB(m.id);
-                                    else setModelA(m.id);
-                                  }}
-                                  title="Click to load into Parser A (Shift+click for Parser B)"
-                                >
-                                  <span>{m.label}</span>
-                                  <span className="sc">{typeof sc === "number" ? sc.toFixed(1) : "–"}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          <div className="pa-panes pa-inspector-grid">
-                            <div className="pa-pane">
-                              <div className="pa-pane-head">
-                                <div className="pa-pane-title-grp">
-                                  <strong>{currentSample.id}</strong>
-                                  <span className="pa-pane-meta">
-                                    {currentSample.subsetLabel} · {currentSample.industryLabel}
-                                  </span>
-                                </div>
-                                <div className="pa-zoom-bar">
-                                  <button
-                                    type="button"
-                                    className={`pa-zoom-btn${imgZoom === "fit" ? " is-active" : ""}`}
-                                    onClick={() => setImgZoom("fit")}
-                                    title="Fit full page in view"
-                                  >
-                                    Fit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="pa-zoom-btn"
-                                    onClick={() =>
-                                      setImgZoom((z) => {
-                                        const cur = z === "fit" ? 100 : z;
-                                        return Math.max(75, cur - 25);
-                                      })
-                                    }
-                                    aria-label="Zoom out"
-                                    title="Zoom out"
-                                  >
-                                    −
-                                  </button>
-                                  <span className="pa-zoom-pct">{imgZoom === "fit" ? "Fit" : `${imgZoom}%`}</span>
-                                  <button
-                                    type="button"
-                                    className="pa-zoom-btn"
-                                    onClick={() =>
-                                      setImgZoom((z) => {
-                                        const cur = z === "fit" ? 100 : z;
-                                        return Math.min(250, cur + 25);
-                                      })
-                                    }
-                                    aria-label="Zoom in"
-                                    title="Zoom in"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                              <div className={`pa-pane-body pa-img-wrap${imgZoom === "fit" ? " is-fit" : " is-zoomed"}`}>
-                                <button
-                                  type="button"
-                                  className="pa-img-zoom-toggle"
-                                  onClick={() => setImgZoom((z) => (z === "fit" ? 150 : "fit"))}
-                                  title={imgZoom === "fit" ? "Click to zoom in to 150%" : "Click to fit full page"}
-                                >
-                                  <img
-                                    className="pa-page-img"
-                                    src={currentSample.image}
-                                    alt={`Original page ${currentSample.id}`}
-                                    loading="lazy"
-                                    style={
-                                      imgZoom === "fit"
-                                        ? { width: "100%", maxWidth: "100%", height: "auto" }
-                                        : { width: `${imgZoom}%`, maxWidth: "none", height: "auto" }
-                                    }
-                                  />
-                                </button>
-                              </div>
-                              <div className="pa-img-meta">
-                                Languages: {(currentSample.languages ?? []).join(", ") || "en"}
-                                {currentSample.visualCondition ? ` · Condition: ${currentSample.visualCondition}` : ""}
-                                {currentSample.sourceUrl && (
-                                  <>
-                                    {" · "}
-                                    <a href={currentSample.sourceUrl} target="_blank" rel="noopener">
-                                      Source document →
-                                    </a>
-                                  </>
-                                )}
-                              </div>
+                    <div className="pa-sample-grid">
+                      {filteredSamples.map((s) => {
+                        const pool = checkedRows.length > 1 ? checkedRows.map((r) => r.model) : summary.models;
+                        const scored = pool
+                          .flatMap((m) => {
+                            const sc = s.scores[m.id];
+                            return typeof sc === "number" ? [{ m, sc }] : [];
+                          })
+                          .sort((a, b) => b.sc - a.sc);
+                        const best = scored[0];
+                        const worst = scored.at(-1);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className="pa-dg-sample-card pa-sample-card"
+                            onClick={() => openViewer(s.id, best?.m.id, worst?.m.id)}
+                          >
+                            <img className="pa-sample-thumb" src={s.image} alt="" loading="lazy" />
+                            <div className="pa-dg-sample-top">
+                              <span className="pa-dg-sample-cat">{s.subsetLabel}</span>
+                              <span className="pa-sample-ind">{s.industryLabel}</span>
                             </div>
-
-                            <div className="pa-pane">
-                              <div className="pa-pane-head">
-                                <select
-                                  className="pa-select"
-                                  aria-label="Parser A"
-                                  value={modelA}
-                                  onChange={(e) => setModelA(e.target.value)}
-                                >
-                                  {summary.models.map((m) => {
-                                    const sc = currentSample.scores[m.id];
-                                    const s = typeof sc === "number" ? ` (${sc.toFixed(1)})` : "";
-                                    return (
-                                      <option key={m.id} value={m.id}>
-                                        {m.label}
-                                        {s}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
-                                <div className="pa-pane-tools">
-                                  <span
-                                    className={`pa-badge-score ${scoreTone(scoreA)}`}
-                                    title={`Repeats: ${repeatsA.join(", ")}`}
-                                  >
-                                    {typeof scoreA === "number" ? `${scoreA.toFixed(1)}/10` : "Failed"}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="pa-raw-toggle"
-                                    onClick={() => setRawA((v) => !v)}
-                                    aria-pressed={rawA}
-                                  >
-                                    {rawA ? "Rendered" : "Raw"}
-                                  </button>
+                            <div className="pa-dg-sample-pair">
+                              {best && (
+                                <div className="pa-dg-pair-row">
+                                  <span className="pa-dg-pair-tag is-best">Highest</span>
+                                  <ProviderMark provider={best.m.provider} size={15} />
+                                  <span className="pa-dg-pair-name">{best.m.label}</span>
+                                  <span className="pa-score-pill is-high">{best.sc.toFixed(1)}</span>
                                 </div>
-                              </div>
-                              <div className="pa-pane-body">
-                                {!outA?.ok ? (
-                                  <div className="pa-error">Parse failed ({outA?.error ?? "empty output"})</div>
-                                ) : rawA ? (
-                                  <pre className="pa-raw">{outA.markdown}</pre>
-                                ) : (
-                                  <RenderedMarkdown md={outA.markdown} />
-                                )}
-                                {outA?.truncated && (
-                                  <p className="pa-img-meta">Output truncated at 24,000 characters for preview.</p>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="pa-pane">
-                              <div className="pa-pane-head">
-                                <select
-                                  className="pa-select"
-                                  aria-label="Parser B"
-                                  value={modelB}
-                                  onChange={(e) => setModelB(e.target.value)}
-                                >
-                                  {summary.models.map((m) => {
-                                    const sc = currentSample.scores[m.id];
-                                    const s = typeof sc === "number" ? ` (${sc.toFixed(1)})` : "";
-                                    return (
-                                      <option key={m.id} value={m.id}>
-                                        {m.label}
-                                        {s}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
-                                <div className="pa-pane-tools">
-                                  <span
-                                    className={`pa-badge-score ${scoreTone(scoreB)}`}
-                                    title={`Repeats: ${repeatsB.join(", ")}`}
-                                  >
-                                    {typeof scoreB === "number" ? `${scoreB.toFixed(1)}/10` : "Failed"}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="pa-raw-toggle"
-                                    onClick={() => setRawB((v) => !v)}
-                                    aria-pressed={rawB}
-                                  >
-                                    {rawB ? "Rendered" : "Raw"}
-                                  </button>
+                              )}
+                              {worst && best && worst.sc !== best.sc && (
+                                <div className="pa-dg-pair-row">
+                                  <span className="pa-dg-pair-tag is-worst">Lowest</span>
+                                  <ProviderMark provider={worst.m.provider} size={15} />
+                                  <span className="pa-dg-pair-name">{worst.m.label}</span>
+                                  <span className="pa-score-pill is-low">{worst.sc.toFixed(1)}</span>
                                 </div>
-                              </div>
-                              <div className="pa-pane-body">
-                                {!outB?.ok ? (
-                                  <div className="pa-error">Parse failed ({outB?.error ?? "empty output"})</div>
-                                ) : rawB ? (
-                                  <pre className="pa-raw">{outB.markdown}</pre>
-                                ) : (
-                                  <RenderedMarkdown md={outB.markdown} />
-                                )}
-                                {outB?.truncated && (
-                                  <p className="pa-img-meta">Output truncated at 24,000 characters for preview.</p>
-                                )}
-                              </div>
+                              )}
                             </div>
-                          </div>
-                        </>
-                      )}
+                            <div className="pa-dg-sample-foot">
+                              <span className="mono">{s.id}</span>
+                              <span className="pa-dg-jump-go">Open side by side →</span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </section>
                 )}

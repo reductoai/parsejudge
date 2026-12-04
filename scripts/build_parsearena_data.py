@@ -249,6 +249,17 @@ MODEL_ALIASES: dict[str, str] = {
 }
 
 
+def judged(verdict: dict[str, Any]) -> dict[str, Any]:
+    """The judge's reasoning and issue list for one parse, in the shape the page viewer reads."""
+    return {
+        "reasoning": verdict.get("reasoning"),
+        "errors": [
+            {"category": e["category"], "severity": e["severity"], "description": e["description"]}
+            for e in verdict.get("errors") or []
+        ],
+    }
+
+
 def load_results(run_dir: Path) -> tuple[dict[str, Any], dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
     """Return (results, per-model stats, per-model config) for an evalkit comparative or ParseJudge (compare-v4) run."""
     results = json.loads((run_dir / "results.json").read_text())
@@ -292,12 +303,15 @@ def main() -> None:
     # Parse all 6,000 judge rows (2,000 samples x 3 repeats)
     per_sample_repeats: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     h2h: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])  # [wins, ties, losses]
+    verdicts: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
 
     with (args.run_dir / "judge.jsonl").open() as f:
         for line in f:
             row = json.loads(line)
             sid = row["sample_id"]
             scores = {MODEL_ALIASES.get(m, m): sc for m, sc in row["score"].items()}
+            for v in row.get("verdicts") or []:
+                verdicts[sid].setdefault(MODEL_ALIASES.get(v["presetId"], v["presetId"]), judged(v))
             for m, sc in scores.items():
                 per_sample_repeats[sid][m].append(float(sc))
             for i, a in enumerate(model_ids):
@@ -440,6 +454,7 @@ def main() -> None:
                     "markdown": md if ok else "",
                     "chars": len(md) if ok else 0,
                     "error": None if ok else "Parse failed",
+                    **verdicts[sid].get(m, {}),
                 }
 
     args.out.mkdir(parents=True, exist_ok=True)
