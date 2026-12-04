@@ -706,6 +706,10 @@ export const PageCompare = ({
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "j") go(next?.id);
       if (event.key === "k") go(prev?.id);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const scroller = event.target instanceof Element ? event.target.closest<HTMLElement>(".table-scroll,.pc-col-body") : null;
+        if (scroller !== null && scroller.scrollWidth > scroller.clientWidth) return;
+      }
       if (event.key === "ArrowLeft") go(stats[position - 1]?.id);
       if (event.key === "ArrowRight") go(stats[position + 1]?.id);
       if (event.key === "=" || event.key === "+") zoom.setZoom(zoom.zoom + 0.25);
