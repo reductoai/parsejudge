@@ -1143,7 +1143,7 @@ export const ParseArena = () => {
                                   })}
                                   <td>
                                     <button type="button" className="pa-row-btn" onClick={() => jumpToInspectModel(m.id)}>
-                                      Inspect
+                                      Inspect →
                                     </button>
                                   </td>
                                 </tr>

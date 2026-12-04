@@ -2302,3 +2302,28 @@
   color: var(--muted, #6b7280);
   font-size: 12px;
 }
+
+.pjx .pa-row-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1px solid rgba(91, 15, 92, 0.24);
+  border-radius: 999px;
+  background: var(--base-white);
+  color: #5e3a8c;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.pjx .pa-row-btn:hover {
+  border-color: #6b3fa0;
+  background: #f3effb;
+  color: #461248;
+}
