@@ -7,6 +7,7 @@ import { parseMarkdown, renderMath, wrapRawMath } from "./math.ts";
 import { providerName, SHORT_NAMES } from "./names.ts";
 import { navigate } from "./router.ts";
 import { ShareDialog } from "./Share.tsx";
+import { loadSampleRun, SAMPLE_BASE } from "./sampleRun.ts";
 import { useZoom, ZoomControls, ZoomImage } from "./ZoomImage.tsx";
 
 type View = "side" | "all";
@@ -64,9 +65,9 @@ const bySort =
 const byScore = (a: PageParse, b: PageParse) => (b.score ?? -1) - (a.score ?? -1);
 const flagsOf = (parse: PageParse) =>
   (parse.errors ?? []).filter((e) => e.severity !== "not_error").sort((a, b) => RANK[a.severity] - RANK[b.severity]);
-const pageUrl = (shareId: string, pageId: string, view: View, h2h: HeadToHeadFocus | null = null) => {
+const pageUrl = (base: string, pageId: string, view: View, h2h: HeadToHeadFocus | null = null) => {
   const query = [view === "all" ? "view=all" : "", h2h ? h2hQuery(h2h) : ""].filter(Boolean).join("&");
-  return `/r/${shareId}/p/${pageId}${query ? `?${query}` : ""}`;
+  return `${base}/p/${pageId}${query ? `?${query}` : ""}`;
 };
 
 const pageStats = (run: Run): ReadonlyArray<PageStat> => {
@@ -646,8 +647,11 @@ export const PageCompare = ({
   pageId,
   view,
   h2h,
+  sample = false,
 }: {
   readonly shareId: string;
+  /** The saved sample comparison's inspectable pages instead of a run. */
+  readonly sample?: boolean;
   readonly pageId: string;
   readonly view: View;
   /** Head-to-head filter from the URL: the pages where one provider beat, tied or lost to another. */
@@ -659,18 +663,33 @@ export const PageCompare = ({
   const [detail, setDetail] = useState<PageDetail | null>(null);
   const [pair, setPair] = useState<ReadonlyArray<string>>(() => loadPair(shareId));
   const [chosenPair, setChosenPair] = useState<ReadonlyArray<string> | null>(null);
+  const [samplePages, setSamplePages] = useState<ReadonlyMap<string, PageDetail> | null>(null);
+  const [copied, setCopied] = useState(false);
   const zoom = useZoom();
+  const base = sample ? SAMPLE_BASE : `/r/${shareId}`;
 
   useEffect(() => {
+    if (sample) {
+      loadSampleRun().then((s) => {
+        setSamplePages(s.pages);
+        setPresets(s.presets);
+        setRun(s.run);
+      });
+      return;
+    }
     api.shared(shareId).then(setRun);
     api.presets().then(setPresets);
-  }, [shareId]);
+  }, [shareId, sample]);
 
   useEffect(() => {
     if (run === null) return;
+    if (samplePages !== null) {
+      setDetail(samplePages.get(pageId) ?? null);
+      return;
+    }
     setDetail(null);
     api.page(run.id, pageId).then(setDetail);
-  }, [run, pageId]);
+  }, [run, pageId, samplePages]);
 
   const [chosenFilter, setFilter] = useState<PageFilter | null>(null);
   const [pinned, setPinned] = useState(h2h);
@@ -698,7 +717,7 @@ export const PageCompare = ({
   const prev = at === -1 ? sequence.at(-1) : sequence[at - 1];
   const next = at === -1 ? sequence[0] : sequence[at + 1];
   const go = (id: string | undefined, nextView: View = view, focus: HeadToHeadFocus | null = h2hOn) =>
-    id !== undefined && navigate(pageUrl(shareId, id, nextView, focus));
+    id !== undefined && navigate(pageUrl(base, id, nextView, focus));
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -727,13 +746,13 @@ export const PageCompare = ({
   const runLabel = (id: string) => run.summary?.presets.find((p) => p.presetId === id)?.label ?? id;
   const name = (id: string) => {
     const preset = presetOf(id);
-    if (preset === undefined) return runLabel(id);
+    if (preset === undefined || sample) return runLabel(id);
     const siblings = runProviders.filter((p) => p === preset.provider).length;
     return siblings > 1 ? `${providerName(preset.provider)} · ${preset.mode}` : providerName(preset.provider);
   };
   const short = (id: string) => {
     const preset = presetOf(id);
-    if (preset === undefined) return runLabel(id);
+    if (preset === undefined || sample) return runLabel(id);
     const siblings = runProviders.filter((p) => p === preset.provider).length;
     return siblings > 1 ? preset.mode : (SHORT_NAMES[preset.provider] ?? preset.provider);
   };
@@ -743,7 +762,7 @@ export const PageCompare = ({
   const filterName = filters.find(([key]) => key === filter)?.[1] ?? "";
   const pickFilter = (f: PageFilter) => {
     setFilter(f);
-    history.replaceState(history.state, "", pageUrl(shareId, pageId, view, f === "h2h" ? matchup : null));
+    history.replaceState(history.state, "", pageUrl(base, pageId, view, f === "h2h" ? matchup : null));
   };
 
   const parses = detail?.parses ?? [];
@@ -778,8 +797,13 @@ export const PageCompare = ({
     <div className="pc">
       <header className="pc-header">
         <div className="flex" style={{ gap: 16, minWidth: 0 }}>
-          <button type="button" className="plain" style={{ flexShrink: 0 }} onClick={() => navigate(`/r/${shareId}`)}>
-            Parse Judge
+          <button
+            type="button"
+            className="plain"
+            style={{ flexShrink: 0 }}
+            onClick={() => navigate(sample ? `${SAMPLE_BASE}#pa-inspect-h` : base)}
+          >
+            {sample ? "‹ Sample comparison" : "ParseJudge"}
           </button>
           <span style={{ color: "var(--faint)" }}>/</span>
           <DocPicker
@@ -816,9 +840,19 @@ export const PageCompare = ({
               </button>
             ))}
           </div>
-          <button className="btn" type="button" onClick={() => setSharing(true)}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              if (!sample) return setSharing(true);
+              navigator.clipboard.writeText(location.href).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          >
             <Icon name="link" />
-            <span className="btn-label">Share</span>
+            <span className="btn-label">{copied ? "Link copied" : sample ? "Copy link" : "Share"}</span>
           </button>
         </div>
       </header>
@@ -829,11 +863,11 @@ export const PageCompare = ({
           visibility={run.visibility}
           shareContent={run.shareContent}
           owned={run.owned}
-          path={pageUrl(run.shareId, pageId, view, h2hOn).slice(`/r/${run.shareId}`.length)}
+          path={pageUrl("", pageId, view, h2hOn)}
           onClose={() => setSharing(false)}
           onChange={(c) => {
             setRun({ ...run, ...c });
-            if (c.shareId !== run.shareId) navigate(pageUrl(c.shareId, pageId, view, h2hOn));
+            if (c.shareId !== run.shareId) navigate(pageUrl(`/r/${c.shareId}`, pageId, view, h2hOn));
           }}
         />
       )}
@@ -915,8 +949,12 @@ export const PageCompare = ({
                             style={{ textAlign: "left" }}
                             onClick={() => openSide(parse.presetId, null)}
                           >
-                            <div>{providerName(presetOf(parse.presetId)?.provider ?? parse.presetId)}</div>
-                            <div className="menu-sub">{presetOf(parse.presetId)?.mode}</div>
+                            <div>
+                              {sample
+                                ? runLabel(parse.presetId)
+                                : providerName(presetOf(parse.presetId)?.provider ?? parse.presetId)}
+                            </div>
+                            {!sample && <div className="menu-sub">{presetOf(parse.presetId)?.mode}</div>}
                           </button>
                         </td>
                         <td className="table-score" style={{ color: parse.score === best ? "var(--accent)" : undefined }}>

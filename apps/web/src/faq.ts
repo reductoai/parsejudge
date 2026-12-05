@@ -14,15 +14,15 @@ const list = (items: ReadonlyArray<string>) => `${items.slice(0, -1).join(", ")}
 export const FAQS: ReadonlyArray<Faq> = [
   {
     id: "what",
-    q: "What is Parse Judge?",
+    q: "What is ParseJudge?",
     a: [
-      "Parse Judge is a free, open-source tool for comparing document parsers and OCR APIs on your own documents. You upload documents, pick the parsers, and Parse Judge sends every page to each of them and scores the outputs with a blind LLM judge.",
+      "ParseJudge is a free, open-source tool for comparing document parsers and OCR APIs on your own documents. You upload documents, pick the parsers, and ParseJudge sends every page to each of them and scores the outputs with a blind LLM judge.",
       "Each run produces a report with scores, high-severity error rates, page-by-page head-to-head results, list price per 1,000 pages and latency.",
     ],
   },
   {
     id: "scoring",
-    q: "How does Parse Judge score a parse?",
+    q: "How does ParseJudge score a parse?",
     a: [
       "Each page is rendered once to a PNG, and every parser gets that same image. A vision model then sees the page image and all the outputs for that page in one request, lists the errors in each output with a severity and category, and gives each output a score from 1 (empty or mostly wrong) to 10 (no errors found).",
       "A good parse keeps the information on the page: the text, table structure, label and value pairs, checkbox states and reading order. Format does not matter by itself, so a table can be Markdown or HTML.",
@@ -53,7 +53,7 @@ export const FAQS: ReadonlyArray<Faq> = [
   },
   {
     id: "cost",
-    q: "Is Parse Judge free?",
+    q: "Is ParseJudge free?",
     a: [
       "Yes. The website is free to use and the code is Apache-2.0. Parsers that run on your own API key are billed to your account with that provider at its usual price.",
     ],
@@ -69,7 +69,7 @@ export const FAQS: ReadonlyArray<Faq> = [
     id: "benchmarks",
     q: "How is this different from a published parsing benchmark?",
     a: [
-      "Parse Judge does not ship a dataset or a leaderboard. You bring the documents and pick the parsers, and every parser is graded by the same blind judge under the same rules. The result tells you how parsers do on your documents, not on a test set someone else picked.",
+      "ParseJudge does not ship a dataset or a leaderboard. You bring the documents and pick the parsers, and every parser is graded by the same blind judge under the same rules. The result tells you how parsers do on your documents, not on a test set someone else picked.",
     ],
   },
   {
@@ -91,7 +91,7 @@ export const FAQS: ReadonlyArray<Faq> = [
   },
   {
     id: "self-host",
-    q: "Can I run Parse Judge myself?",
+    q: "Can I run ParseJudge myself?",
     a: [
       "Yes. The source code is on GitHub under the Apache-2.0 license. It runs on Cloudflare Workers, and a self-hosted build can add its own parsers without changing the repository.",
     ],
@@ -99,16 +99,16 @@ export const FAQS: ReadonlyArray<Faq> = [
   },
   {
     id: "agents",
-    q: "Can I use Parse Judge from an AI agent?",
+    q: "Can I use ParseJudge from an AI agent?",
     a: [
-      "Yes. Parse Judge has an MCP server at https://parsejudge.com/mcp that works with Claude, Cursor and other MCP clients, and an HTTP API described at https://parsejudge.com/openapi.json.",
+      "Yes. ParseJudge has an MCP server at https://parsejudge.com/mcp that works with Claude, Cursor and other MCP clients, and an HTTP API described at https://parsejudge.com/openapi.json.",
     ],
   },
   {
     id: "who",
-    q: "Who maintains Parse Judge?",
+    q: "Who maintains ParseJudge?",
     a: [
-      "Parse Judge is maintained by Reducto, which also makes a document parser you can select in the tool. Because of that, the judge never sees provider names, every parser gets the same page image, and the prompt and scoring code are open source so the method can be checked and rerun by anyone.",
+      "ParseJudge is maintained by Reducto, which also makes a document parser you can select in the tool. Because of that, the judge never sees provider names, every parser gets the same page image, and the prompt and scoring code are open source so the method can be checked and rerun by anyone.",
     ],
   },
 ];

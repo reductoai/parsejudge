@@ -10,7 +10,7 @@ export const Faq = () => {
       <div className="page md-page">
         <header className="article-head">
           <h1>Frequently asked questions</h1>
-          <p>How Parse Judge compares document parsers, what it does with your documents, and how to run it yourself.</p>
+          <p>How ParseJudge compares document parsers, what it does with your documents, and how to run it yourself.</p>
         </header>
         <article className="article">
           {FAQS.map((f) => (

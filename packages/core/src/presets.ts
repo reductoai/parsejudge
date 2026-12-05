@@ -15,6 +15,8 @@ export interface Preset {
   readonly mode: string;
   readonly config: ProviderConfig;
   readonly listPriceUsdPerPage: number;
+  /** Set when the price per page depends on the page, e.g. the router picks the model. */
+  readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly optIn?: boolean;
 }
@@ -56,6 +58,45 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "r-1 mini",
     config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini" } },
     listPriceUsdPerPage: 0.001,
+    hosted: true,
+  },
+  {
+    id: "reducto_r1_latest",
+    provider: "reducto",
+    label: "Reducto r-1 latest",
+    mode: "r-1 latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-latest" } },
+    listPriceUsdPerPage: 0.01,
+    hosted: true,
+  },
+  {
+    id: "reducto_auto_router",
+    provider: "reducto",
+    label: "Reducto Auto Router",
+    mode: "Auto Router",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini", auto_route: true } },
+    /** Each page bills at the r-1 mini rate, or the r-1 rate when routed to r-1; Reducto reports the actual cost. */
+    listPriceUsdPerPage: 0.001,
+    maxListPriceUsdPerPage: 0.01,
+    hosted: true,
+  },
+  {
+    id: "reducto_r1_mini_latest",
+    provider: "reducto",
+    label: "Reducto r-1 mini latest",
+    mode: "r-1 mini latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini-latest" } },
+    listPriceUsdPerPage: 0.001,
+    hosted: true,
+  },
+  {
+    id: "reducto_auto_router_latest",
+    provider: "reducto",
+    label: "Reducto Auto Router latest",
+    mode: "Auto Router latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini-latest", auto_route: true } },
+    listPriceUsdPerPage: 0.001,
+    maxListPriceUsdPerPage: 0.01,
     hosted: true,
   },
   {

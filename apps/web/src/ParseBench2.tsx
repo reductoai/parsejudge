@@ -82,7 +82,7 @@ const Scores = ({ d, big }: { readonly d: Pair; readonly big?: boolean }) => (
     {(
       [
         ["ParseBench-2", d.native],
-        ["Parse Judge", d.gpt],
+        ["ParseJudge", d.gpt],
       ] as const
     ).map(([label, x]) => (
       <div key={label} className={tone(x)}>
@@ -174,7 +174,7 @@ const Mistakes = ({ d }: { readonly d: Pair }) => {
   const errors = errorsOf(d);
   if (!errors.length) return null;
   return (
-    <Rows title="Mistakes Parse Judge found" count={String(errors.length)}>
+    <Rows title="Mistakes ParseJudge found" count={String(errors.length)}>
       {errors.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity beyond their slot
         <Row key={i} mark="x" text={e.description} note={`${e.severity} · ${(e.category ?? "").replace(/_/g, " ")}`} />
@@ -367,19 +367,19 @@ const List = ({
             the output and the correct answer side by side, so you can judge for yourself.
           </p>
           <p>
-            It fails correct tables. In 25 examples, Parse Judge scores the output 7 or higher (18 of them 9 or 10) while
+            It fails correct tables. In 25 examples, ParseJudge scores the output 7 or higher (18 of them 9 or 10) while
             ParseBench-2 gives 3 or less. In 20 of these the table matcher is the cause: if one header is worded a little
             differently, or a merged header cell is split another way, every cell under it counts as wrong. A table with every
             number right can score 0.
           </p>
           <p>
-            It passes broken pages. In 15 examples, ParseBench-2 scores 8.5 or higher while Parse Judge gives 5 or less. The rules
+            It passes broken pages. In 15 examples, ParseBench-2 scores 8.5 or higher while ParseJudge gives 5 or less. The rules
             check only a few cells or phrases per page, so the rest goes unchecked. One page was read back to front and still
             scored 10.
           </p>
-          <h2>How Parse Judge scores</h2>
+          <h2>How ParseJudge scores</h2>
           <p>
-            Parse Judge is a vision model that reads the page image next to the parser's output and scores how faithful the output
+            ParseJudge is a vision model that reads the page image next to the parser's output and scores how faithful the output
             is, from 0 to 10. It uses the same judge and prompt as every run on this site; see the{" "}
             <a href="/methodology">methodology</a>.
           </p>
@@ -461,7 +461,7 @@ const Detail = ({ d, view }: { readonly d: Pair; readonly view: ReadonlyArray<Pa
         <Scores d={d} big />
         {judge?.reasoning && (
           <p className="pb2-say">
-            <span>Parse Judge says</span>
+            <span>ParseJudge says</span>
             {judge.reasoning}
           </p>
         )}
