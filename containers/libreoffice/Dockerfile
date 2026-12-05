@@ -1,7 +1,7 @@
 # DOCX/PPTX -> PDF with LibreOffice, for self-hosted parsejudge. Same HTTP contract as the hosted converter:
 # POST /convert with the document as the body and its MIME type as content-type; the response is the PDF.
 # Pinned by digest so a rebuild gets the same image; Dependabot bumps it.
-FROM public.ecr.aws/docker/library/debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM public.ecr.aws/docker/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     python3 libreoffice-writer-nogui libreoffice-impress-nogui \
