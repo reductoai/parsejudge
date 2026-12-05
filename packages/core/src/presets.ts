@@ -102,6 +102,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "Performance, agentic",
     config: {
       engine: "parse_performance",
+      engineVersion: "2.5.0",
       target: "markdown",
       chunkingStrategy: { type: "page" },
       blockOptions: {
@@ -110,7 +111,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
         text: { signatureDetectionEnabled: true, agentic: { enabled: true } },
       },
     },
-    listPriceUsdPerPage: 0.03,
+    listPriceUsdPerPage: 0.02,
     hosted: false,
   },
   {
@@ -120,11 +121,12 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "Light",
     config: {
       engine: "parse_light",
+      engineVersion: "1.5.0",
       target: "markdown",
       chunkingStrategy: { type: "page" },
       blockOptions: { figures: { enabled: true }, tables: { enabled: true, targetFormat: "html" } },
     },
-    listPriceUsdPerPage: 0.005,
+    listPriceUsdPerPage: 0.002,
     hosted: false,
   },
   {
@@ -178,7 +180,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Datalab Fast",
     mode: "Fast",
     config: datalab("fast"),
-    listPriceUsdPerPage: 0.004,
+    listPriceUsdPerPage: 0.00133,
     hosted: false,
   },
   {
@@ -187,7 +189,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Pulse Ultra 2",
     mode: "Ultra 2",
     config: { model: "pulse-ultra-2", figure_processing: { description: true } },
-    listPriceUsdPerPage: 0.015,
+    listPriceUsdPerPage: 0.15,
     hosted: false,
   },
   {
@@ -196,7 +198,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Pulse Ultra 2 (refine)",
     mode: "Ultra 2, refine",
     config: { model: "pulse-ultra-2", refine: true, figure_processing: { description: true } },
-    listPriceUsdPerPage: 0.015,
+    listPriceUsdPerPage: 0.15,
     hosted: false,
   },
   {
