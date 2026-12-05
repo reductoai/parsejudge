@@ -144,7 +144,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
         mark.className = `flag ${flag.severity}`;
         range.surroundContents(mark);
         marks.push(mark);
-        const block = mark.closest("table") ?? mark.closest(BLOCKS) ?? mark;
+        const block = mark.closest(".table-wrap") ?? mark.closest("table") ?? mark.closest(BLOCKS) ?? mark;
         block.classList.add("flagged");
         if (flag.severity === "high") block.classList.add("flagged-high");
         let badges = block.querySelector(":scope > .flag-badges");
@@ -165,7 +165,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
     return marks;
   });
 
-const LINK_BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,table,.math-block";
+const LINK_BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,.table-wrap,.math-block";
 const WORDS = new WeakMap<Element, ReadonlySet<string>>();
 const wordsOf = (text: string): ReadonlySet<string> =>
   new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1));
@@ -176,10 +176,24 @@ const overlap = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
   return (2 * shared) / (a.size + b.size);
 };
 
+/** Wraps each top-level table in a scroll container so wide tables stay inside their column. */
+const wrapTables = (root: HTMLElement) => {
+  for (const table of [...root.querySelectorAll<HTMLTableElement>("table")]) {
+    if (table.parentElement?.closest("table")) continue;
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    const scroll = document.createElement("div");
+    scroll.className = "table-scroll";
+    table.before(wrap);
+    scroll.append(table);
+    wrap.append(scroll);
+  }
+};
+
 /** Tags the top-level blocks of one output so a hover can find its counterpart in the other column. */
 const tagBlocks = (root: HTMLElement, column: number) => {
   for (const el of root.querySelectorAll<HTMLElement>(LINK_BLOCKS)) {
-    if (el.tagName !== "TABLE" && el.closest("table")) continue;
+    if (!el.classList.contains("table-wrap") && el.closest("table")) continue;
     if (el.tagName === "P" && el.closest("li,blockquote")) continue;
     if (el.tagName === "LI" && el.querySelector("li")) continue;
     el.classList.add("lb");
@@ -225,6 +239,7 @@ const FlaggedOutput = ({
   useLayoutEffect(() => {
     if (ref.current === null) return;
     ref.current.innerHTML = html;
+    wrapTables(ref.current);
     wrapRawMath(ref.current);
     tagBlocks(ref.current, column);
     onFound(markQuotes(ref.current, flags));
@@ -691,6 +706,10 @@ export const PageCompare = ({
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "j") go(next?.id);
       if (event.key === "k") go(prev?.id);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const scroller = event.target instanceof Element ? event.target.closest<HTMLElement>(".table-scroll,.pc-col-body") : null;
+        if (scroller !== null && scroller.scrollWidth > scroller.clientWidth) return;
+      }
       if (event.key === "ArrowLeft") go(stats[position - 1]?.id);
       if (event.key === "ArrowRight") go(stats[position + 1]?.id);
       if (event.key === "=" || event.key === "+") zoom.setZoom(zoom.zoom + 0.25);
