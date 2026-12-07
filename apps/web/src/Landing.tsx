@@ -10,6 +10,149 @@ import "./landing-paths.css";
 
 const MAX_PAGES_PER_RUN = 1000;
 
+type SampleCategory = "All" | "Healthcare" | "Finance" | "Insurance" | "Legal";
+
+interface SampleDocument {
+  readonly id: string;
+  readonly filename: string;
+  readonly thumbnail: string;
+  readonly category: Exclude<SampleCategory, "All">;
+  readonly title: string;
+  readonly detail: string;
+  readonly pages: number;
+}
+
+const SAMPLE_CATEGORIES: ReadonlyArray<SampleCategory> = ["All", "Healthcare", "Finance", "Insurance", "Legal"];
+
+const SAMPLE_DOCUMENTS: ReadonlyArray<SampleDocument> = [
+  {
+    id: "healthcare-parse",
+    filename: "healthcare-parse.pdf",
+    thumbnail: "/samples/healthcare-parse.webp",
+    category: "Healthcare",
+    title: "Casualty Care Card",
+    detail: "Handwriting, checkboxes & body diagrams",
+    pages: 2,
+  },
+  {
+    id: "brokerage-statement",
+    filename: "brokerage-statement.pdf",
+    thumbnail: "/samples/brokerage-statement.webp",
+    category: "Finance",
+    title: "Brokerage Statement",
+    detail: "Multi-table holdings & pie chart",
+    pages: 3,
+  },
+  {
+    id: "financial-update",
+    filename: "financial-update.pdf",
+    thumbnail: "/samples/financial-update.webp",
+    category: "Insurance",
+    title: "Actuarial Loss Report",
+    detail: "Sparse triangle tables & footnotes",
+    pages: 3,
+  },
+  {
+    id: "redlined-regulation",
+    filename: "redlined-regulation.pdf",
+    thumbnail: "/samples/redlined-regulation.webp",
+    category: "Legal",
+    title: "Redlined Regulation",
+    detail: "Inline strikethroughs & insertions",
+    pages: 8,
+  },
+];
+
+const SampleModal = ({
+  selectedIds,
+  loadingId,
+  onPick,
+  onClose,
+}: {
+  readonly selectedIds: ReadonlySet<string>;
+  readonly loadingId: string | null;
+  readonly onPick: (sample: SampleDocument) => void;
+  readonly onClose: () => void;
+}) => {
+  const [category, setCategory] = useState<SampleCategory>("All");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const visible = category === "All" ? SAMPLE_DOCUMENTS : SAMPLE_DOCUMENTS.filter((s) => s.category === category);
+  return (
+    <div className="pjx">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a backdrop click closes the modal; Escape does the same from the keyboard. */}
+      <div className="modal-backdrop open" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="modal sample-modal" role="dialog" aria-modal="true" aria-label="Try a sample document">
+          <div className="sm-head">
+            <div>
+              <h2 className="sm-title">Try a sample</h2>
+              <p className="sm-sub">Pick a sample document to load straight into your evaluation.</p>
+            </div>
+            <button type="button" className="m-close" aria-label="Close" onClick={onClose}>
+              <Icon name="x" />
+            </button>
+          </div>
+          <div className="sm-tabs" role="tablist" aria-label="Sample categories">
+            {SAMPLE_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                role="tab"
+                aria-selected={category === cat}
+                className={`sm-tab${category === cat ? " is-on" : ""}`}
+                onClick={() => setCategory(cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          <div className="sm-grid">
+            {visible.map((sample) => {
+              const added = selectedIds.has(sample.id);
+              const loading = loadingId === sample.id;
+              return (
+                <button
+                  key={sample.id}
+                  type="button"
+                  className={`sm-card${added ? " is-added" : ""}`}
+                  disabled={added || loadingId !== null}
+                  onClick={() => onPick(sample)}
+                >
+                  <div className="sm-thumb">
+                    <img src={sample.thumbnail} alt={sample.title} loading="lazy" />
+                  </div>
+                  <div className="sm-card-body">
+                    <div className="sm-card-title">{sample.title}</div>
+                    <div className="sm-card-detail">{sample.detail}</div>
+                    <div className="sm-card-foot">
+                      <span className="sm-badge">{sample.category}</span>
+                      <span className="sm-pages">
+                        {loading ? (
+                          "Loading…"
+                        ) : added ? (
+                          <>
+                            <Icon name="check" />
+                            Selected
+                          </>
+                        ) : (
+                          plural(sample.pages, "page")
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /** A PDF's page count, read in the browser so an oversized file is refused before it uploads. Undefined when unknown. */
 const countPages = async (file: File): Promise<number | undefined> => {
   if (!file.name.toLowerCase().endsWith(".pdf")) return undefined;
@@ -46,6 +189,7 @@ interface Upload {
   readonly id: string;
   readonly name: string;
   readonly format: string;
+  readonly sampleId?: string;
   readonly documentId?: string;
   readonly pageCount?: number;
   /** Counted in the browser before upload, for PDFs. */
@@ -337,9 +481,11 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [filesOpen, setFilesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [pending, setPending] = useState<ReadonlyArray<File> | null>(null);
+  const [pending, setPending] = useState<{ readonly files: ReadonlyArray<File>; readonly sampleId?: string } | null>(null);
   const [keyMenu, setKeyMenu] = useState<{ provider: string; anchor: HTMLElement; then: () => void } | null>(null);
   const [over, setOver] = useState(false);
+  const [samplesOpen, setSamplesOpen] = useState(false);
+  const [loadingSample, setLoadingSample] = useState<string | null>(null);
   const [showOwnFlow, setShowOwnFlow] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -408,12 +554,12 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       return next;
     });
 
-  const upload = (files: ReadonlyArray<File>) => {
+  const upload = (files: ReadonlyArray<File>, sampleId?: string) => {
     for (const file of files) {
       const format = (file.name.split(".").pop() ?? "").toUpperCase();
       const id = crypto.randomUUID();
       const patch = (next: Partial<Upload>) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, ...next } : x)));
-      setUploads((u) => [...u, { id, name: file.name, format }]);
+      setUploads((u) => [...u, { id, name: file.name, format, ...(sampleId ? { sampleId } : {}) }]);
       countPages(file).then(async (localPages) => {
         if (localPages !== undefined && localPages > MAX_PAGES_PER_RUN) {
           patch({
@@ -454,13 +600,35 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
     return out.flat();
   };
 
-  const add = async (files: FileList | null) => {
-    const list = await expand(Array.from(files ?? []));
+  const addFiles = async (files: ReadonlyArray<File>, sampleId?: string) => {
+    const list = await expand(files);
     if (list.length === 0) return;
     if (currentUser() === null) {
       uploadedPending.current = false;
-      setPending(list);
-    } else upload(list);
+      setPending({ files: list, ...(sampleId ? { sampleId } : {}) });
+    } else upload(list, sampleId);
+  };
+
+  const add = async (files: FileList | null) => addFiles(Array.from(files ?? []));
+
+  const addSample = async (sample: SampleDocument) => {
+    if (loadingSample !== null) return;
+    if (uploads.some((u) => u.sampleId === sample.id && u.error === undefined)) return;
+    setLoadingSample(sample.id);
+    setError(null);
+    try {
+      const response = await fetch(`/samples/${encodeURIComponent(sample.filename)}`);
+      if (!response.ok) throw new Error(`Could not load sample (${response.status})`);
+      const blob = await response.blob();
+      const file = new File([blob], sample.filename, { type: "application/pdf" });
+      setUploads((u) => u.filter((x) => x.sampleId === undefined));
+      setSamplesOpen(false);
+      await addFiles([file], sample.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingSample(null);
+    }
   };
 
   const ready = uploads.filter((u) => u.documentId !== undefined);
@@ -491,7 +659,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
 
   const start = async () => {
     if (currentUser() === null) {
-      setPending([]);
+      setPending({ files: [] });
       return;
     }
     setStarting(true);
@@ -566,11 +734,19 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
           onEmail={async (email, turnstile) => {
             await auth.start(email, [...selected], turnstile);
             // A resend or a new address moves the files on the server; upload them only once.
-            if (!uploadedPending.current) upload(pending);
+            if (!uploadedPending.current) upload(pending.files, pending.sampleId);
             uploadedPending.current = true;
           }}
           onDone={() => setPending(null)}
           onCancel={() => setPending(null)}
+        />
+      )}
+      {samplesOpen && (
+        <SampleModal
+          selectedIds={new Set(uploads.flatMap((u) => (u.error === undefined && u.sampleId ? [u.sampleId] : [])))}
+          loadingId={loadingSample}
+          onPick={addSample}
+          onClose={() => setSamplesOpen(false)}
         />
       )}
       <div className="page su-page">
@@ -780,18 +956,11 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               <div className="su-fields">
                 <div>
                   {
-                    // biome-ignore lint/a11y/useSemanticElements: the design's dropzone is a div with the button role.
+                    // biome-ignore lint/a11y/useSemanticElements: the design's dropzone is a bar containing interactive buttons.
                     <div
-                      className={`dropzone${over ? " over" : ""}`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => fileInput.current?.click()}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          fileInput.current?.click();
-                        }
-                      }}
+                      className={`dropzone dz-bar${over ? " over" : ""}`}
+                      role="region"
+                      aria-label="Document upload"
                       onDragOver={(e) => {
                         e.preventDefault();
                         setOver(true);
@@ -803,7 +972,18 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
                         add(e.dataTransfer.files);
                       }}
                     >
-                      Drop files here<span className="dz-hint">or click to browse</span>
+                      <div className="dz-bar-left">
+                        <Icon name="file-up" className="dz-icon" />
+                        <span className="dz-copy">Drop documents here to compare parsers</span>
+                      </div>
+                      <div className="dz-bar-acts">
+                        <button className="btn" type="button" onClick={() => fileInput.current?.click()}>
+                          <span className="btn-label">Choose file</span>
+                        </button>
+                        <button className="btn" type="button" onClick={() => setSamplesOpen(true)}>
+                          <span className="btn-label">Try a sample</span>
+                        </button>
+                      </div>
                     </div>
                   }
                   <input
