@@ -35,6 +35,11 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortKey; readonly label: string; re
 const shown = (score: number | null) => (score === null ? -1 : Math.round(score * 10));
 /** Tie-break: lower p50 latency first, unknown latency last. */
 /** Failed parses plus parses skipped with Continue: neither produced a result. */
+/** A preset whose price varies by page (Auto Router) shows what this run actually cost. */
+const costPerPage = (p: PresetSummary, preset: Preset | undefined) =>
+  preset?.maxListPriceUsdPerPage !== undefined && p.observedCostUsdPerPage !== null
+    ? p.observedCostUsdPerPage
+    : p.listPriceUsdPerPage;
 const failedOf = (p: PresetSummary) => p.failedPages + (p.skippedPages ?? 0);
 
 const fastest = (a: PresetSummary, b: PresetSummary) =>
@@ -156,7 +161,7 @@ export const Report = ({
           : sort.key === "high"
             ? p.highSeverityRate
             : sort.key === "price"
-              ? p.listPriceUsdPerPage
+              ? costPerPage(p, byId.get(p.presetId))
               : sort.key === "latency"
                 ? p.latencyMsP50
                 : failedOf(p);
@@ -188,7 +193,7 @@ export const Report = ({
           fullName: preset ? providerName(preset.provider) : p.label,
           mode: preset?.mode ?? "",
           mean: p.meanScore,
-          price: p.listPriceUsdPerPage,
+          price: costPerPage(p, preset),
           p50: p.latencyMsP50 === null ? null : p.latencyMsP50 / 1000,
         },
       ];
@@ -329,7 +334,7 @@ export const Report = ({
                       : `${pct(p.highSeverityInterval.low)}–${pct(p.highSeverityInterval.high)}`}
                   </div>
                 </div>
-                <div className="num">{perK(p.listPriceUsdPerPage)}</div>
+                <div className="num">{perK(costPerPage(p, preset))}</div>
                 <div className="num soft">
                   {secs(p.latencyMsP50)} · {secs(p.latencyMsP95)} s
                 </div>

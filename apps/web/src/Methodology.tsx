@@ -14,6 +14,7 @@ const SECTIONS = [
   ["rule", "Why the rule is short"],
   ["report", "What a report shows"],
   ["review", "Checking the judge"],
+  ["sample", "The 2,000-page sample comparison"],
   ["limits", "Limits"],
   ["data", "Data handling"],
   ["prompt", "Judge prompt"],
@@ -54,7 +55,7 @@ export const Methodology = () => {
     <Shell topbar={<SiteBar user={currentUser()} active="methodology" />} label="Methodology">
       <div className="page md-page">
         <header className="article-head">
-          <h1>How Parse Judge scores document parsers</h1>
+          <h1>How ParseJudge scores document parsers</h1>
           <p>
             Run any set of parsers on your own documents. A vision model grades every output against the page image, without
             knowing which parser wrote it. This page explains how that works, what the scores mean, and where they stop being
@@ -92,9 +93,10 @@ export const Methodology = () => {
                 benchmark author's own system. Part of the score was about the exact files, not about reading them.
               </p>
               <p>
-                Parse Judge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick
-                the providers, and every parser is graded by the same blind judge under the same rules. The prompt and the scoring
-                code are public, so anyone can check them or run them on their own machines.
+                ParseJudge has a sample dataset loaded into it to get started, but really the entire point is to use it with your
+                own docs and evaluate the parsers on your own real business data. It is a general method: you bring the documents,
+                you pick the providers, and every parser is graded by the same blind judge under the same rules. The prompt and
+                the scoring code are public, so anyone can check them or run them on their own machines.
               </p>
             </Section>
 
@@ -141,7 +143,7 @@ export const Methodology = () => {
                 </li>
                 <li>
                   <b>Parse.</b> Each parser runs once per page with fixed settings, and its raw response is saved. Latency runs
-                  from submit to result. Time spent waiting in Parse Judge's own queue is not counted. An error or timeout is a
+                  from submit to result. Time spent waiting in ParseJudge's own queue is not counted. An error or timeout is a
                   failed parse.
                 </li>
                 <li>
@@ -267,6 +269,37 @@ export const Methodology = () => {
                 Compare by page type, because a judge can be good on prose and weak on dense tables. If the disagreements follow a
                 pattern, change the prompt or the judge model and grade every page again. Do not edit scores by hand: a hand-fixed
                 result no longer comes from one rule and cannot be rerun.
+              </p>
+            </Section>
+
+            <Section id="sample">
+              <p>
+                The <a href="/parsearena">sample comparison</a> shows saved results on ParseArena (
+                <code>parse/parsearena@20261026</code>): 2,000 single-page PDFs across six document types. It is graded by the
+                same judge as your own runs, so you can see how parsers do before you upload anything:
+              </p>
+              <ul>
+                <li>
+                  <b>Quality</b> is the ParseJudge score from 1 to 10 (judge compare-v4, gpt-6.1-sol, medium reasoning). For each
+                  page the judge sees every parser's output at once, with names hidden and order shuffled, and scores each against
+                  the page image, listing the errors it finds. A parse that fails scores 1. A parser's score is its mean over all
+                  2,000 pages, with a 95% confidence interval from resampling the pages.
+                </li>
+                <li>
+                  <b>Head to head</b> counts, page by page, how often one parser's score beat, tied or lost to another's.
+                </li>
+                <li>
+                  <b>Price</b> is per 1,000 pages. For r-1, r-1 mini and Auto Router it is measured from the API credits these
+                  pages used. Auto Router starts every page on r-1 mini and sends hard pages to r-1; each page bills at the rate
+                  of the model that parsed it, so its price depends on the share of pages routed. r-1 latest bills at the r-1
+                  rate. Other parsers show their published list price; vision LLMs billed per token have no fixed page price.
+                </li>
+              </ul>
+              <p>
+                Every number on that page, including the Reducto price vs. quality chart, comes from one judging pass, so all
+                points share the same pages, judge and prompt. A score from a run on your own documents uses the same scale, but
+                on your pages, so compare parsers within one run rather than across the two. A pairwise (PAIR) win rate is the
+                share of head-to-head matchups a parser wins, a different scale from the 1 to 10 mean, and is not shown here.
               </p>
             </Section>
 

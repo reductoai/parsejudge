@@ -43,7 +43,7 @@ const structuredData = (key: PageKey): ReadonlyArray<object> => {
       {
         "@context": "https://schema.org",
         "@type": "TechArticle",
-        headline: "How Parse Judge scores document parsers",
+        headline: "How ParseJudge scores document parsers",
         description: page.description,
         url: url(page.path),
       },

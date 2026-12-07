@@ -144,7 +144,7 @@ export const Account = () => {
       {confirm && (
         <Dialog title="Delete all your data?" onClose={() => busy || setConfirm(false)}>
           <div style={{ color: "var(--muted)", fontSize: 14, lineHeight: "22px" }}>
-            This permanently deletes everything you've added to Parse Judge:
+            This permanently deletes everything you've added to ParseJudge:
           </div>
           <div className="delete-counts">
             <div>

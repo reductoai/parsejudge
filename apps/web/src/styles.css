@@ -1445,7 +1445,12 @@ mark.flag.figure_error {
   max-height: 60vh;
   overflow-y: auto;
   padding: 12px;
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 48px));
+}
+.pc-col:last-child:not(:first-child) .issues-pop {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
 }
 .sort-head {
   align-items: center;

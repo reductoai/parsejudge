@@ -32,6 +32,7 @@ const PresetInfo = Schema.Struct({
   label: Schema.String,
   mode: Schema.String,
   listPriceUsdPerPage: Schema.Number,
+  maxListPriceUsdPerPage: Schema.optional(Schema.Number),
   hosted: Schema.Boolean,
   default: Schema.Boolean,
 });
@@ -585,6 +586,7 @@ const PresetsLive = HttpApiBuilder.group(Api, "presets", (handlers) =>
         label: preset.label,
         mode: preset.mode,
         listPriceUsdPerPage: preset.listPriceUsdPerPage,
+        ...(preset.maxListPriceUsdPerPage === undefined ? {} : { maxListPriceUsdPerPage: preset.maxListPriceUsdPerPage }),
         hosted: preset.hosted,
         default: DEFAULT_PRESET_IDS.includes(preset.id),
       })),

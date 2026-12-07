@@ -4,6 +4,7 @@ export interface Preset {
   readonly label: string;
   readonly mode: string;
   readonly listPriceUsdPerPage: number;
+  readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly default: boolean;
 }

@@ -2263,8 +2263,9 @@
   text-decoration: none;
 }
 .pjx .site-brand {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
 }
 .pjx .site-brand:hover {
@@ -5433,6 +5434,19 @@
   }
   .pjx .site-nav .site-user {
     min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .pjx .site-bar-in {
+    padding: 0 16px;
+    gap: 12px;
+  }
+  .pjx .site-nav {
+    gap: 12px;
+  }
+  .pjx .site-nav .site-src {
+    display: none;
   }
 
   .pjx .pv-row {
