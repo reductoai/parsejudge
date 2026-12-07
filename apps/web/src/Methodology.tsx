@@ -274,16 +274,16 @@ export const Methodology = () => {
 
             <Section id="sample">
               <p>
-                The <a href="/parsearena">sample comparison</a> shows saved results on ParseArena (
-                <code>parse/parsearena@20261026</code>): 2,000 single-page PDFs across six document types. It is graded by the
-                same judge as your own runs, so you can see how parsers do before you upload anything:
+                The <a href="/parsearena">sample comparison</a> shows saved results on ParseArena: 2,000 single-page PDFs across
+                six document types. It is graded by the same judge as your own runs, so you can see how parsers do before you
+                upload anything:
               </p>
               <ul>
                 <li>
-                  <b>Quality</b> is the ParseJudge score from 1 to 10 (judge compare-v4, gpt-6.1-sol, medium reasoning). For each
-                  page the judge sees every parser's output at once, with names hidden and order shuffled, and scores each against
-                  the page image, listing the errors it finds. A parse that fails scores 1. A parser's score is its mean over all
-                  2,000 pages, with a 95% confidence interval from resampling the pages.
+                  <b>Quality</b> is the ParseJudge score from 1 to 10 (gpt-6.1-sol, medium reasoning). For each page the judge
+                  sees every parser's output at once, with names hidden and order shuffled, and scores each against the page
+                  image, listing the errors it finds. A parse that fails scores 1. A parser's score is its mean over all 2,000
+                  pages, with a 95% confidence interval from resampling the pages.
                 </li>
                 <li>
                   <b>Head to head</b> counts, page by page, how often one parser's score beat, tied or lost to another's.
@@ -305,22 +305,14 @@ export const Methodology = () => {
 
             <Section id="limits">
               <ul>
-                <li>
-                  Each page is scored on its own. Tables that span pages, reading order across pages and repeated headers are only
-                  partly measured.
-                </li>
-                <li>The judge grades Markdown. Bounding boxes and block metadata are not scored.</li>
-                <li>
-                  The judge sees an image at most 2,400 px on the long side. Very small print may be hard for it to read, so check
-                  dense pages by hand.
-                </li>
+                <li>Bounding boxes and block metadata are not scored currently.</li>
                 <li>
                   A judge can make the same mistakes as a parser built on a similar model, and hiding names does not hide style.
                   For a close call, repeat the run with a second judge model.
                 </li>
                 <li>
-                  Scores are ranks, not measurements. A drop from 9 to 8 is not known to equal a drop from 5 to 4. That is why the
-                  median, head-to-head results and error rates are shown next to the mean.
+                  Scores are ranks, not measurements. That is why the median, head-to-head results and error rates are shown next
+                  to the mean.
                 </li>
                 <li>
                   Pages the judge failed on are left out of the scores. If those are mostly hard pages, scores look better than
@@ -330,9 +322,7 @@ export const Methodology = () => {
                   Two runs are comparable only if the pages, judge model, prompt, schema and parser settings are the same, or the
                   differences are stated.
                 </li>
-                <li>
-                  Latency is wall-clock time during one run, including network and vendor queues. It is not a service level.
-                </li>
+                <li>Latency is wall-clock time during one run, including network and vendor queues.</li>
               </ul>
             </Section>
 
