@@ -3316,6 +3316,13 @@
   cursor: default;
   color: var(--text-tertiary);
 }
+.pjx .err-cat .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pjx .err-cat .zero {
+  color: var(--text-tertiary);
+}
 
 .pjx .dg-card {
   padding-bottom: 12px;
