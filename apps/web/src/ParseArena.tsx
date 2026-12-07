@@ -137,7 +137,8 @@ const SERIES_PALETTE = [
 
 const fmtPrice = (per1k: number | null) => {
   if (per1k === null) return "–";
-  return `$${per1k < 10 ? Math.round(per1k * 100) / 100 : Math.round(per1k)}`;
+  const rounded = Math.round(per1k * 100) / 100;
+  return Number.isInteger(rounded) ? `$${rounded}` : `$${rounded.toFixed(2)}`;
 };
 
 const shortModelLabel = (m: ModelSummary) => {
@@ -1190,7 +1191,8 @@ export const ParseArena = () => {
                           <div>
                             <div className="rp-chart-t">Score vs. price</div>
                             <div className="pa-card-sub">
-                              Active slice mean vs. published list price per 1,000 pages (log scale)
+                              Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
+                              else published list price)
                             </div>
                           </div>
                         </div>
@@ -1200,15 +1202,15 @@ export const ParseArena = () => {
                           </div>
                         ) : pricedChecked.length === 0 ? (
                           <div className="pa-chart-empty">
-                            None of the currently checked models have a fixed per-1,000-page list price (vision LLMs are billed
-                            per token). Check a document parser above to plot Score vs. price.
+                            None of the currently checked models have a published or measured per-1,000-page price. Check another
+                            model above to plot Score vs. price.
                           </div>
                         ) : (
                           <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
                         )}
                         {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
                           <div className="pa-chart-footnote">
-                            Omitted (token-billed / no fixed per-page price):{" "}
+                            Omitted (no published per-page price):{" "}
                             {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}.
                           </div>
                         )}
@@ -1723,7 +1725,7 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
 
   const sx = (p: number) => m.l + ((Math.log(p) - lx0) / (lx1 - lx0 || 1)) * (W - m.l - m.r);
   const sy = (s: number) => m.t + ((10 - s) / (10 - minScore)) * (H - m.t - m.b);
-  const xTicks = [1, 2, 5, 10, 20].filter((t) => Math.log(t) >= lx0 && Math.log(t) <= lx1);
+  const xTicks = [1, 2, 5, 10, 20, 30, 50].filter((t) => Math.log(t) >= lx0 && Math.log(t) <= lx1);
   const yTicks: number[] = [];
   for (let v = minScore; v <= 10; v++) yTicks.push(v);
 
