@@ -24,6 +24,7 @@ export interface PresetSummary {
   readonly medianScore: number | null;
   readonly highSeverityRate: number | null;
   readonly highSeverityInterval: Interval | null;
+  readonly errorCounts?: Readonly<Record<string, number>>;
   readonly listPriceUsdPerPage: number;
   readonly observedCostUsdPerPage: number | null;
   readonly latencyMsMean: number | null;

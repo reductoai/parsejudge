@@ -14,6 +14,10 @@ const perK = (usdPerPage: number) => {
   const k = usdPerPage * 1000;
   return `$${k < 10 ? Math.round(k * 100) / 100 : Math.round(k)}`;
 };
+const categoryLabel = (c: string) => {
+  const s = c.replace(/_/g, " ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+};
 
 type SortKey = "provider" | "mean" | "high" | "price" | "latency" | "failed";
 type Sort = { readonly key: SortKey; readonly desc: boolean };
@@ -128,6 +132,16 @@ export const Report = ({
     );
   }, [run]);
 
+  const errorCategories = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const p of ranked) {
+      for (const [cat, count] of Object.entries(p.errorCounts ?? {})) {
+        if (count > 0) totals.set(cat, (totals.get(cat) ?? 0) + count);
+      }
+    }
+    return [...totals.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([cat]) => cat);
+  }, [ranked]);
+
   const root = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState(h2h);
   const pageLink = (pageId: string, f: HeadToHeadFocus | null) => `/r/${run.shareId}/p/${pageId}${f ? `?${h2hQuery(f)}` : ""}`;
@@ -202,6 +216,8 @@ export const Report = ({
       entries,
       pages,
       h2h: h2h as HeadToHead,
+      headToHead: summary.headToHead,
+      headToHeadEntries: ranked.map((p) => ({ id: p.presetId, provider: name(p.presetId) })),
       contentHidden: contentHidden || gone,
       detail: (pageId) => api.page(run.id, pageId).catch(() => null),
       compare: pageLink,
@@ -300,13 +316,24 @@ export const Report = ({
                     <div className="who-m">{preset?.mode}</div>
                   </div>
                 </div>
-                <div className="score">
-                  <span className="score-n">{p.meanScore === null ? "–" : p.meanScore.toFixed(1)}</span>
-                  <span className="score-bar">
-                    <span style={{ width: grown ? `${(p.meanScore ?? 0) * 10}%` : 0 }} />
-                  </span>
+                <div>
+                  <div className="score">
+                    <span className="score-n">{p.meanScore === null ? "–" : p.meanScore.toFixed(1)}</span>
+                    <span className="score-bar">
+                      <span style={{ width: grown ? `${(p.meanScore ?? 0) * 10}%` : 0 }} />
+                    </span>
+                  </div>
+                  <div className="rp-stat">Median {p.medianScore === null ? "–" : p.medianScore.toFixed(1)}</div>
                 </div>
-                <div className="num">{p.highSeverityRate === null ? "–" : pct(p.highSeverityRate)}</div>
+                <div className="num">
+                  {p.highSeverityRate === null ? "–" : pct(p.highSeverityRate)}
+                  <div className="rp-stat" title="95% Wilson confidence interval">
+                    95% CI{" "}
+                    {p.highSeverityInterval === null
+                      ? "–"
+                      : `${pct(p.highSeverityInterval.low)}–${pct(p.highSeverityInterval.high)}`}
+                  </div>
+                </div>
                 <div className="num">{perK(costPerPage(p, preset))}</div>
                 <div className="num soft">
                   {secs(p.latencyMsP50)} · {secs(p.latencyMsP95)} s
@@ -358,6 +385,44 @@ export const Report = ({
           {allPages}
         </div>
       </section>
+
+      {errorCategories.length > 0 && (
+        <section className="rp-card">
+          <div className="rp-sec-h">
+            <h2>Errors by category</h2>
+            <span className="rp-count">Total reported errors per provider</span>
+          </div>
+          <div className="h2h-scroll">
+            <table className="h2h err-cat">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  {ranked.map((p) => (
+                    <th key={p.presetId} className="num">
+                      {name(p.presetId)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {errorCategories.map((cat) => (
+                  <tr key={cat}>
+                    <td>{categoryLabel(cat)}</td>
+                    {ranked.map((p) => {
+                      const count = p.errorCounts?.[cat] ?? 0;
+                      return (
+                        <td key={p.presetId} className={count === 0 ? "num zero" : "num"}>
+                          {count.toLocaleString("en-US")}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="rp-card">
         <div className="rp-about">
