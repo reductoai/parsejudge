@@ -93,9 +93,10 @@ export const Methodology = () => {
                 benchmark author's own system. Part of the score was about the exact files, not about reading them.
               </p>
               <p>
-                ParseJudge does not ship a dataset or a leaderboard. It is a general method: you bring the documents, you pick the
-                providers, and every parser is graded by the same blind judge under the same rules. The prompt and the scoring
-                code are public, so anyone can check them or run them on their own machines.
+                ParseJudge has a sample dataset loaded into it to get started, but really the entire point is to use it with your
+                own docs and evaluate the parsers on your own real business data. It is a general method: you bring the documents,
+                you pick the providers, and every parser is graded by the same blind judge under the same rules. The prompt and
+                the scoring code are public, so anyone can check them or run them on their own machines.
               </p>
             </Section>
 

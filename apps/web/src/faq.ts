@@ -69,7 +69,7 @@ export const FAQS: ReadonlyArray<Faq> = [
     id: "benchmarks",
     q: "How is this different from a published parsing benchmark?",
     a: [
-      "ParseJudge does not ship a dataset or a leaderboard. You bring the documents and pick the parsers, and every parser is graded by the same blind judge under the same rules. The result tells you how parsers do on your documents, not on a test set someone else picked.",
+      "ParseJudge has a sample dataset loaded into it to get started, but really the entire point is to use it with your own docs and evaluate the parsers on your own real business data. You bring the documents and pick the parsers, and every parser is graded by the same blind judge under the same rules. The result tells you how parsers do on your documents, not on a test set someone else picked.",
     ],
   },
   {
