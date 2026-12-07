@@ -96,6 +96,15 @@ input {
   color: var(--muted);
 }
 
+.markdown .table-wrap {
+  margin: 0 0 12px;
+  max-width: 100%;
+  position: relative;
+}
+.markdown .table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
 .markdown table {
   border-collapse: collapse;
   font-size: 12px;
@@ -117,6 +126,7 @@ input {
   max-width: 100%;
 }
 .markdown pre {
+  max-width: 100%;
   overflow-x: auto;
 }
 .flex {
@@ -530,6 +540,7 @@ body {
   padding: 0 24px;
 }
 .pc-col-body {
+  overflow-x: auto;
   padding: 20px 48px 48px 24px;
 }
 .slot {
@@ -1434,7 +1445,12 @@ mark.flag.figure_error {
   max-height: 60vh;
   overflow-y: auto;
   padding: 12px;
-  width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 48px));
+}
+.pc-col:last-child:not(:first-child) .issues-pop {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
 }
 .sort-head {
   align-items: center;
@@ -1685,6 +1701,8 @@ svg.caret {
 .markdown {
   font-size: 13px;
   line-height: 20px;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .markdown p,
 .markdown ul,

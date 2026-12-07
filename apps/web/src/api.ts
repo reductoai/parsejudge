@@ -4,6 +4,7 @@ export interface Preset {
   readonly label: string;
   readonly mode: string;
   readonly listPriceUsdPerPage: number;
+  readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly default: boolean;
 }
@@ -23,6 +24,7 @@ export interface PresetSummary {
   readonly medianScore: number | null;
   readonly highSeverityRate: number | null;
   readonly highSeverityInterval: Interval | null;
+  readonly errorCounts?: Readonly<Record<string, number>>;
   readonly listPriceUsdPerPage: number;
   readonly observedCostUsdPerPage: number | null;
   readonly latencyMsMean: number | null;

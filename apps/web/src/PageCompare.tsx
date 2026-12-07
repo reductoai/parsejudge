@@ -7,6 +7,7 @@ import { parseMarkdown, renderMath, wrapRawMath } from "./math.ts";
 import { providerName, SHORT_NAMES } from "./names.ts";
 import { navigate } from "./router.ts";
 import { ShareDialog } from "./Share.tsx";
+import { loadSampleRun, SAMPLE_BASE } from "./sampleRun.ts";
 import { useZoom, ZoomControls, ZoomImage } from "./ZoomImage.tsx";
 
 type View = "side" | "all";
@@ -64,9 +65,9 @@ const bySort =
 const byScore = (a: PageParse, b: PageParse) => (b.score ?? -1) - (a.score ?? -1);
 const flagsOf = (parse: PageParse) =>
   (parse.errors ?? []).filter((e) => e.severity !== "not_error").sort((a, b) => RANK[a.severity] - RANK[b.severity]);
-const pageUrl = (shareId: string, pageId: string, view: View, h2h: HeadToHeadFocus | null = null) => {
+const pageUrl = (base: string, pageId: string, view: View, h2h: HeadToHeadFocus | null = null) => {
   const query = [view === "all" ? "view=all" : "", h2h ? h2hQuery(h2h) : ""].filter(Boolean).join("&");
-  return `/r/${shareId}/p/${pageId}${query ? `?${query}` : ""}`;
+  return `${base}/p/${pageId}${query ? `?${query}` : ""}`;
 };
 
 const pageStats = (run: Run): ReadonlyArray<PageStat> => {
@@ -144,7 +145,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
         mark.className = `flag ${flag.severity}`;
         range.surroundContents(mark);
         marks.push(mark);
-        const block = mark.closest("table") ?? mark.closest(BLOCKS) ?? mark;
+        const block = mark.closest(".table-wrap") ?? mark.closest("table") ?? mark.closest(BLOCKS) ?? mark;
         block.classList.add("flagged");
         if (flag.severity === "high") block.classList.add("flagged-high");
         let badges = block.querySelector(":scope > .flag-badges");
@@ -165,7 +166,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
     return marks;
   });
 
-const LINK_BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,table,.math-block";
+const LINK_BLOCKS = "p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,.table-wrap,.math-block";
 const WORDS = new WeakMap<Element, ReadonlySet<string>>();
 const wordsOf = (text: string): ReadonlySet<string> =>
   new Set((text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length > 1));
@@ -176,10 +177,24 @@ const overlap = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
   return (2 * shared) / (a.size + b.size);
 };
 
+/** Wraps each top-level table in a scroll container so wide tables stay inside their column. */
+const wrapTables = (root: HTMLElement) => {
+  for (const table of [...root.querySelectorAll<HTMLTableElement>("table")]) {
+    if (table.parentElement?.closest("table")) continue;
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    const scroll = document.createElement("div");
+    scroll.className = "table-scroll";
+    table.before(wrap);
+    scroll.append(table);
+    wrap.append(scroll);
+  }
+};
+
 /** Tags the top-level blocks of one output so a hover can find its counterpart in the other column. */
 const tagBlocks = (root: HTMLElement, column: number) => {
   for (const el of root.querySelectorAll<HTMLElement>(LINK_BLOCKS)) {
-    if (el.tagName !== "TABLE" && el.closest("table")) continue;
+    if (!el.classList.contains("table-wrap") && el.closest("table")) continue;
     if (el.tagName === "P" && el.closest("li,blockquote")) continue;
     if (el.tagName === "LI" && el.querySelector("li")) continue;
     el.classList.add("lb");
@@ -225,6 +240,7 @@ const FlaggedOutput = ({
   useLayoutEffect(() => {
     if (ref.current === null) return;
     ref.current.innerHTML = html;
+    wrapTables(ref.current);
     wrapRawMath(ref.current);
     tagBlocks(ref.current, column);
     onFound(markQuotes(ref.current, flags));
@@ -631,8 +647,11 @@ export const PageCompare = ({
   pageId,
   view,
   h2h,
+  sample = false,
 }: {
   readonly shareId: string;
+  /** The saved sample comparison's inspectable pages instead of a run. */
+  readonly sample?: boolean;
   readonly pageId: string;
   readonly view: View;
   /** Head-to-head filter from the URL: the pages where one provider beat, tied or lost to another. */
@@ -644,18 +663,33 @@ export const PageCompare = ({
   const [detail, setDetail] = useState<PageDetail | null>(null);
   const [pair, setPair] = useState<ReadonlyArray<string>>(() => loadPair(shareId));
   const [chosenPair, setChosenPair] = useState<ReadonlyArray<string> | null>(null);
+  const [samplePages, setSamplePages] = useState<ReadonlyMap<string, PageDetail> | null>(null);
+  const [copied, setCopied] = useState(false);
   const zoom = useZoom();
+  const base = sample ? SAMPLE_BASE : `/r/${shareId}`;
 
   useEffect(() => {
+    if (sample) {
+      loadSampleRun().then((s) => {
+        setSamplePages(s.pages);
+        setPresets(s.presets);
+        setRun(s.run);
+      });
+      return;
+    }
     api.shared(shareId).then(setRun);
     api.presets().then(setPresets);
-  }, [shareId]);
+  }, [shareId, sample]);
 
   useEffect(() => {
     if (run === null) return;
+    if (samplePages !== null) {
+      setDetail(samplePages.get(pageId) ?? null);
+      return;
+    }
     setDetail(null);
     api.page(run.id, pageId).then(setDetail);
-  }, [run, pageId]);
+  }, [run, pageId, samplePages]);
 
   const [chosenFilter, setFilter] = useState<PageFilter | null>(null);
   const [pinned, setPinned] = useState(h2h);
@@ -683,7 +717,7 @@ export const PageCompare = ({
   const prev = at === -1 ? sequence.at(-1) : sequence[at - 1];
   const next = at === -1 ? sequence[0] : sequence[at + 1];
   const go = (id: string | undefined, nextView: View = view, focus: HeadToHeadFocus | null = h2hOn) =>
-    id !== undefined && navigate(pageUrl(shareId, id, nextView, focus));
+    id !== undefined && navigate(pageUrl(base, id, nextView, focus));
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -691,6 +725,10 @@ export const PageCompare = ({
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "j") go(next?.id);
       if (event.key === "k") go(prev?.id);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const scroller = event.target instanceof Element ? event.target.closest<HTMLElement>(".table-scroll,.pc-col-body") : null;
+        if (scroller !== null && scroller.scrollWidth > scroller.clientWidth) return;
+      }
       if (event.key === "ArrowLeft") go(stats[position - 1]?.id);
       if (event.key === "ArrowRight") go(stats[position + 1]?.id);
       if (event.key === "=" || event.key === "+") zoom.setZoom(zoom.zoom + 0.25);
@@ -708,13 +746,13 @@ export const PageCompare = ({
   const runLabel = (id: string) => run.summary?.presets.find((p) => p.presetId === id)?.label ?? id;
   const name = (id: string) => {
     const preset = presetOf(id);
-    if (preset === undefined) return runLabel(id);
+    if (preset === undefined || sample) return runLabel(id);
     const siblings = runProviders.filter((p) => p === preset.provider).length;
     return siblings > 1 ? `${providerName(preset.provider)} · ${preset.mode}` : providerName(preset.provider);
   };
   const short = (id: string) => {
     const preset = presetOf(id);
-    if (preset === undefined) return runLabel(id);
+    if (preset === undefined || sample) return runLabel(id);
     const siblings = runProviders.filter((p) => p === preset.provider).length;
     return siblings > 1 ? preset.mode : (SHORT_NAMES[preset.provider] ?? preset.provider);
   };
@@ -724,7 +762,7 @@ export const PageCompare = ({
   const filterName = filters.find(([key]) => key === filter)?.[1] ?? "";
   const pickFilter = (f: PageFilter) => {
     setFilter(f);
-    history.replaceState(history.state, "", pageUrl(shareId, pageId, view, f === "h2h" ? matchup : null));
+    history.replaceState(history.state, "", pageUrl(base, pageId, view, f === "h2h" ? matchup : null));
   };
 
   const parses = detail?.parses ?? [];
@@ -759,8 +797,13 @@ export const PageCompare = ({
     <div className="pc">
       <header className="pc-header">
         <div className="flex" style={{ gap: 16, minWidth: 0 }}>
-          <button type="button" className="plain" style={{ flexShrink: 0 }} onClick={() => navigate(`/r/${shareId}`)}>
-            Parse Judge
+          <button
+            type="button"
+            className="plain"
+            style={{ flexShrink: 0 }}
+            onClick={() => navigate(sample ? `${SAMPLE_BASE}#pa-inspect-h` : base)}
+          >
+            {sample ? "‹ Sample comparison" : "ParseJudge"}
           </button>
           <span style={{ color: "var(--faint)" }}>/</span>
           <DocPicker
@@ -797,9 +840,19 @@ export const PageCompare = ({
               </button>
             ))}
           </div>
-          <button className="btn" type="button" onClick={() => setSharing(true)}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              if (!sample) return setSharing(true);
+              navigator.clipboard.writeText(location.href).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              });
+            }}
+          >
             <Icon name="link" />
-            <span className="btn-label">Share</span>
+            <span className="btn-label">{copied ? "Link copied" : sample ? "Copy link" : "Share"}</span>
           </button>
         </div>
       </header>
@@ -810,11 +863,11 @@ export const PageCompare = ({
           visibility={run.visibility}
           shareContent={run.shareContent}
           owned={run.owned}
-          path={pageUrl(run.shareId, pageId, view, h2hOn).slice(`/r/${run.shareId}`.length)}
+          path={pageUrl("", pageId, view, h2hOn)}
           onClose={() => setSharing(false)}
           onChange={(c) => {
             setRun({ ...run, ...c });
-            if (c.shareId !== run.shareId) navigate(pageUrl(c.shareId, pageId, view, h2hOn));
+            if (c.shareId !== run.shareId) navigate(pageUrl(`/r/${c.shareId}`, pageId, view, h2hOn));
           }}
         />
       )}
@@ -896,8 +949,12 @@ export const PageCompare = ({
                             style={{ textAlign: "left" }}
                             onClick={() => openSide(parse.presetId, null)}
                           >
-                            <div>{providerName(presetOf(parse.presetId)?.provider ?? parse.presetId)}</div>
-                            <div className="menu-sub">{presetOf(parse.presetId)?.mode}</div>
+                            <div>
+                              {sample
+                                ? runLabel(parse.presetId)
+                                : providerName(presetOf(parse.presetId)?.provider ?? parse.presetId)}
+                            </div>
+                            {!sample && <div className="menu-sub">{presetOf(parse.presetId)?.mode}</div>}
                           </button>
                         </td>
                         <td className="table-score" style={{ color: parse.score === best ? "var(--accent)" : undefined }}>

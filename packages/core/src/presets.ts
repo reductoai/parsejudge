@@ -15,6 +15,8 @@ export interface Preset {
   readonly mode: string;
   readonly config: ProviderConfig;
   readonly listPriceUsdPerPage: number;
+  /** Set when the price per page depends on the page, e.g. the router picks the model. */
+  readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly optIn?: boolean;
 }
@@ -56,6 +58,45 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "r-1 mini",
     config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini" } },
     listPriceUsdPerPage: 0.001,
+    hosted: true,
+  },
+  {
+    id: "reducto_r1_latest",
+    provider: "reducto",
+    label: "Reducto r-1 latest",
+    mode: "r-1 latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-latest" } },
+    listPriceUsdPerPage: 0.01,
+    hosted: true,
+  },
+  {
+    id: "reducto_auto_router",
+    provider: "reducto",
+    label: "Reducto Auto Router",
+    mode: "Auto Router",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini", auto_route: true } },
+    /** Each page bills at the r-1 mini rate, or the r-1 rate when routed to r-1; Reducto reports the actual cost. */
+    listPriceUsdPerPage: 0.001,
+    maxListPriceUsdPerPage: 0.01,
+    hosted: true,
+  },
+  {
+    id: "reducto_r1_mini_latest",
+    provider: "reducto",
+    label: "Reducto r-1 mini latest",
+    mode: "r-1 mini latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini-latest" } },
+    listPriceUsdPerPage: 0.001,
+    hosted: true,
+  },
+  {
+    id: "reducto_auto_router_latest",
+    provider: "reducto",
+    label: "Reducto Auto Router latest",
+    mode: "Auto Router latest",
+    config: { formatting: { merge_tables: false }, settings: { model: "r-1-mini-latest", auto_route: true } },
+    listPriceUsdPerPage: 0.001,
+    maxListPriceUsdPerPage: 0.01,
     hosted: true,
   },
   {
@@ -102,6 +143,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "Performance, agentic",
     config: {
       engine: "parse_performance",
+      engineVersion: "2.5.0",
       target: "markdown",
       chunkingStrategy: { type: "page" },
       blockOptions: {
@@ -110,7 +152,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
         text: { signatureDetectionEnabled: true, agentic: { enabled: true } },
       },
     },
-    listPriceUsdPerPage: 0.03,
+    listPriceUsdPerPage: 0.02,
     hosted: false,
   },
   {
@@ -120,11 +162,12 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     mode: "Light",
     config: {
       engine: "parse_light",
+      engineVersion: "1.5.0",
       target: "markdown",
       chunkingStrategy: { type: "page" },
       blockOptions: { figures: { enabled: true }, tables: { enabled: true, targetFormat: "html" } },
     },
-    listPriceUsdPerPage: 0.005,
+    listPriceUsdPerPage: 0.002,
     hosted: false,
   },
   {
@@ -133,7 +176,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "LlamaParse Agentic Plus",
     mode: "Agentic Plus",
     config: llamaparse("agentic_plus"),
-    listPriceUsdPerPage: 45 * 0.00125,
+    listPriceUsdPerPage: 25 * 0.00125,
     hosted: false,
   },
   {
@@ -178,7 +221,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Datalab Fast",
     mode: "Fast",
     config: datalab("fast"),
-    listPriceUsdPerPage: 0.004,
+    listPriceUsdPerPage: 0.00133,
     hosted: false,
   },
   {
@@ -187,7 +230,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Pulse Ultra 2",
     mode: "Ultra 2",
     config: { model: "pulse-ultra-2", figure_processing: { description: true } },
-    listPriceUsdPerPage: 0.015,
+    listPriceUsdPerPage: 0.15,
     hosted: false,
   },
   {
@@ -196,7 +239,7 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     label: "Pulse Ultra 2 (refine)",
     mode: "Ultra 2, refine",
     config: { model: "pulse-ultra-2", refine: true, figure_processing: { description: true } },
-    listPriceUsdPerPage: 0.015,
+    listPriceUsdPerPage: 0.15,
     hosted: false,
   },
   {

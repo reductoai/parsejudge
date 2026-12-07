@@ -7,6 +7,7 @@ export type Route =
   | { readonly name: "runs" }
   | { readonly name: "methodology" }
   | { readonly name: "faq" }
+  | { readonly name: "parsearena" }
   | { readonly name: "parsebench2" }
   | { readonly name: "terms" }
   | { readonly name: "privacy" }
@@ -16,17 +17,29 @@ export type Route =
   | {
       readonly name: "page";
       readonly shareId: string;
+      readonly sample: boolean;
       readonly pageId: string;
       readonly view: "side" | "all";
       readonly h2h: HeadToHeadFocus | null;
     };
 
 export const parse = (path: string, search: string): Route => {
+  const sample = /^\/parsearena\/p\/([^/]+)$/.exec(path);
+  if (sample?.[1])
+    return {
+      name: "page",
+      shareId: "parsearena",
+      sample: true,
+      pageId: sample[1],
+      view: new URLSearchParams(search).get("view") === "all" ? "all" : "side",
+      h2h: readH2H(search),
+    };
   const page = /^\/r\/([^/]+)\/p\/([^/]+)$/.exec(path);
   if (page?.[1] && page[2])
     return {
       name: "page",
       shareId: page[1],
+      sample: false,
       pageId: page[2],
       view: new URLSearchParams(search).get("view") === "all" ? "all" : "side",
       h2h: readH2H(search),
@@ -35,6 +48,7 @@ export const parse = (path: string, search: string): Route => {
   if (path === "/runs") return { name: "runs" };
   if (path === "/methodology") return { name: "methodology" };
   if (path === "/faq") return { name: "faq" };
+  if (path === "/parsearena" || path === "/examples/parsearena") return { name: "parsearena" };
   if (path === "/parsebench-2") return { name: "parsebench2" };
   if (path === "/terms") return { name: "terms" };
   if (path === "/privacy") return { name: "privacy" };

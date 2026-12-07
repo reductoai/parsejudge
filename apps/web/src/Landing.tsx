@@ -3,8 +3,10 @@ import { api, auth, currentUser, DRAFT_KEY, type Draft, type Preset, type RunLis
 import { Icon } from "./ax/Icon.tsx";
 import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
 import { BYOK_KEY, providerName, providerRank, shortName } from "./names.ts";
+import { ProviderMark, SUPPORTED_PROVIDERS } from "./ProviderMark.tsx";
 import { navigate } from "./router.ts";
 import { SignIn } from "./SignIn.tsx";
+import "./landing-paths.css";
 
 const MAX_PAGES_PER_RUN = 1000;
 
@@ -201,9 +203,14 @@ interface Upload {
 
 const price = (usdPerThousand: number) =>
   usdPerThousand < 10 ? String(Math.round(usdPerThousand * 100) / 100) : String(Math.round(usdPerThousand));
-const modeCost = (p: Preset) => `$${price(p.listPriceUsdPerPage * 1000)}`;
+const modeCost = (p: Preset) =>
+  p.maxListPriceUsdPerPage === undefined
+    ? `$${price(p.listPriceUsdPerPage * 1000)}`
+    : `$${price(p.listPriceUsdPerPage * 1000)}–${price(p.maxListPriceUsdPerPage * 1000)}`;
 const perK = (presets: ReadonlyArray<Preset>) => {
-  const prices = presets.map((p) => p.listPriceUsdPerPage * 1000);
+  const prices = presets
+    .flatMap((p) => [p.listPriceUsdPerPage, p.maxListPriceUsdPerPage ?? p.listPriceUsdPerPage])
+    .map((usd) => usd * 1000);
   const lo = Math.min(...prices);
   const hi = Math.max(...prices);
   return lo === hi ? `$${price(lo)} / 1k pages` : `$${price(lo)}–${price(hi)} / 1k pages`;
@@ -479,6 +486,22 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [over, setOver] = useState(false);
   const [samplesOpen, setSamplesOpen] = useState(false);
   const [loadingSample, setLoadingSample] = useState<string | null>(null);
+  const [showOwnFlow, setShowOwnFlow] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      (window.location.hash === "#own-documents" || new URLSearchParams(window.location.search).get("own") === "1"),
+  );
+  useEffect(() => {
+    if (!showOwnFlow) return;
+    if (
+      typeof window !== "undefined" &&
+      (window.location.hash === "#own-documents" || new URLSearchParams(window.location.search).get("own") === "1")
+    ) {
+      requestAnimationFrame(() =>
+        document.getElementById("own-documents")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    }
+  }, [showOwnFlow]);
   const fileInput = useRef<HTMLInputElement>(null);
   const uploadedPending = useRef(false);
   // Set by the sign-in link page: the files uploaded and presets chosen before sign-in.
@@ -488,6 +511,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   useEffect(() => {
     sessionStorage.removeItem(DRAFT_KEY);
     if (draft === null) return;
+    setShowOwnFlow(true);
     setUploads(
       draft.documents.map((d) => ({
         id: d.documentId,
@@ -700,7 +724,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               <span>Documents and pages are deleted 24 hours after the run. Results stay.</span>
             </div>
           )}
-          <SiteBar user={user} minimal />
+          <SiteBar user={user} />
         </>
       }
       label="Home"
@@ -729,8 +753,8 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
         <div className="su-head">
           <h1 className="su-hero">Vendor-agnostic comparison of document parsers.</h1>
           <p className="su-lede">
-            Parse Judge was built because most parsing benchmarks are biased to the vendor that made them. This one you can
-            verify.
+            Compare how leading document parsers and vision LLMs handle real PDFs, tables, and scans. Explore 2,000 pre-scored
+            pages immediately, or upload your own documents for a blind, open-source evaluation.
           </p>
           <div className="su-actions">
             <Go className="btn" to="/methodology">
@@ -766,162 +790,328 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
               <span>Your API keys: your docs are never leaked</span>
             </li>
           </ul>
+          <Go className="su-why-link" to="/methodology">
+            Read the full methodology →
+          </Go>
         </section>
 
-        <section className="su-sec">
-          <div>
-            <div className="su-sec-title">Documents</div>
-            <div className="su-sec-meta">
-              PDF, DOCX or PPTX, or a .zip of them. Up to {MAX_PAGES_PER_RUN.toLocaleString("en-US")} pages per run.
-              {zdr && " Deleted 24 hours after the run. Results stay."}
+        <section className="su-providers-bar" aria-label="Supported providers">
+          <div className="su-providers-head">
+            <span className="su-providers-label">Supported providers</span>
+            <a
+              className="su-missing-parser"
+              href="mailto:srivibha@reducto.ai?subject=Request%20to%20add%20a%20parser%20to%20ParseJudge&body=Parser%20or%20model%20name%3A%0ADocs%20%2F%20API%20link%3A%0AAre%20you%20from%20the%20provider%20team%3F%20(yes%2Fno)%3A%0A"
+            >
+              Missing a provider? Request to add it →
+            </a>
+          </div>
+          <div className="su-carousel">
+            <div className="su-carousel-track">
+              {[0, 1].map((dup) => (
+                <div key={dup} className="su-carousel-group" aria-hidden={dup === 1 || undefined}>
+                  {SUPPORTED_PROVIDERS.map((p) => (
+                    <span key={`${dup}-${p.id}`} className="su-prov-item">
+                      <span className="su-prov-mark">{p.mark}</span>
+                      <span className="su-prov-name">{p.name}</span>
+                    </span>
+                  ))}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="su-fields">
-            <div>
-              {
-                // biome-ignore lint/a11y/useSemanticElements: the design's dropzone is a bar containing interactive buttons.
-                <div
-                  className={`dropzone dz-bar${over ? " over" : ""}`}
-                  role="region"
-                  aria-label="Document upload"
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOver(true);
-                  }}
-                  onDragLeave={() => setOver(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setOver(false);
-                    add(e.dataTransfer.files);
-                  }}
-                >
-                  <div className="dz-bar-left">
-                    <Icon name="file-up" className="dz-icon" />
-                    <span className="dz-copy">Drop documents here to compare parsers</span>
-                  </div>
-                  <div className="dz-bar-acts">
-                    <button className="btn" type="button" onClick={() => fileInput.current?.click()}>
-                      <span className="btn-label">Choose file</span>
-                    </button>
-                    <button className="btn" type="button" onClick={() => setSamplesOpen(true)}>
-                      <span className="btn-label">Try a sample</span>
-                    </button>
-                  </div>
+        </section>
+
+        <section className="su-paths" aria-label="Choose how to start">
+          <div className="su-path-card is-own">
+            <div className="su-path-head">
+              <h2 className="su-path-title">See results on your own data</h2>
+              <p className="su-path-desc">Upload PDFs, DOCX, or PPTX, pick providers, and run a blind evaluation.</p>
+              <button
+                className="su-path-cta is-secondary"
+                type="button"
+                onClick={() => {
+                  setShowOwnFlow(true);
+                  requestAnimationFrame(() =>
+                    document.getElementById("own-documents")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                  );
+                }}
+              >
+                Begin →
+              </button>
+            </div>
+            <div className="su-mini-ui is-own" aria-hidden="true">
+              <div className="su-mini-drop">
+                <div className="su-mini-drop-icon">↑</div>
+                <div className="su-mini-drop-text">Drop PDF, DOCX, or PPTX</div>
+                <div className="su-mini-files">
+                  <span className="su-mini-file">Q3_10K_tables.pdf</span>
+                  <span className="su-mini-file">claims_scan.pdf</span>
                 </div>
-              }
-              <input
-                ref={fileInput}
-                type="file"
-                multiple
-                hidden
-                accept=".pdf,.docx,.pptx,.zip"
-                onChange={(e) => add(e.target.files)}
-              />
-              {uploads.length > 0 && (
-                // biome-ignore lint/a11y/noStaticElementInteractions: more files can be dropped onto the list.
-                <div
-                  className="set-files"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    add(e.dataTransfer.files);
-                  }}
-                >
-                  <div className="sf-head">
-                    <button className="sf-group" type="button" aria-expanded={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>
-                      <Icon name="files" />
-                      <span className="sf-name">{plural(uploads.length, "document")}</span>
-                      <span className="sf-meta">
-                        {plural(pages, "page")}
-                        {reading > 0 && ` · ${reading} reading`}
-                        {failed > 0 && ` · ${failed} failed`}
-                      </span>
-                      <Icon name="chevron-down" className="sf-chev" />
-                    </button>
-                    <button
-                      className="dl-act sf-clear"
-                      type="button"
-                      onClick={() => {
-                        setUploads([]);
-                        setFilesOpen(false);
+              </div>
+              <div className="su-mini-chips">
+                {(
+                  [
+                    ["reducto", "Reducto"],
+                    ["google", "Google"],
+                    ["mistral", "Mistral"],
+                    ["azure", "Azure"],
+                  ] as const
+                ).map(([pid, label]) => (
+                  <span key={pid} className="su-mini-chip">
+                    <ProviderMark provider={pid} size={13} />
+                    <span>{label}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="su-path-card is-sample">
+            <div className="su-path-head">
+              <h2 className="su-path-title">See results on sample data</h2>
+              <p className="su-path-desc">
+                Explore 2,000 pre-scored pages across 18 models. Filter by industry and document type.
+              </p>
+              <Go className="su-path-cta is-primary" to="/parsearena">
+                Explore results →
+              </Go>
+            </div>
+            <div className="su-mini-ui is-sample" aria-hidden="true">
+              <div className="su-mini-chart-head">
+                <span className="su-mini-chart-t">Score vs. price</span>
+                <span className="su-mini-chart-sub">2,000 pages · log scale</span>
+              </div>
+              <div className="su-mini-scatter">
+                <svg viewBox="0 0 340 148" className="su-mini-scatter-svg" aria-hidden="true">
+                  <rect x="28" y="8" width="144" height="58" rx="4" fill="rgba(22, 163, 74, 0.08)" />
+                  <text x="34" y="21" fontSize="9" fontWeight="600" fill="#15803d">
+                    Ideal
+                  </text>
+                  {[10, 9, 8, 7].map((v, idx) => {
+                    const y = 10 + idx * 38;
+                    return (
+                      <g key={v}>
+                        <line x1="28" x2="330" y1={y} y2={y} stroke={v === 7 ? "#d1d5db" : "#eceef2"} strokeWidth="1" />
+                        <text
+                          x="22"
+                          y={y + 3}
+                          fontSize="8.5"
+                          fill="#6b7280"
+                          textAnchor="end"
+                          fontFamily="ui-monospace, monospace"
+                        >
+                          {v}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {[
+                    [46, "$1"],
+                    [118, "$2"],
+                    [214, "$5"],
+                    [286, "$10"],
+                  ].map(([x, lbl]) => (
+                    <text
+                      key={lbl as string}
+                      x={x as number}
+                      y="138"
+                      fontSize="8.5"
+                      fill="#6b7280"
+                      textAnchor="middle"
+                      fontFamily="ui-monospace, monospace"
+                    >
+                      {lbl}
+                    </text>
+                  ))}
+                  {[
+                    { id: "reducto-mini", cx: 46, cy: 63, color: "#7c3aed", logo: "/logos/reducto.svg", lx: 54, ly: 55 },
+                    { id: "datalab", cx: 233, cy: 52, color: "#dc2626", logo: "/logos/datalab.png", lx: 211, ly: 44 },
+                    { id: "reducto", cx: 286, cy: 48, color: "#5b0f5c", logo: "/logos/reducto.svg", lx: 294, ly: 40 },
+                    { id: "google", cx: 286, cy: 65, color: "#0891b2", logo: "/logos/google.svg", lx: 294, ly: 57 },
+                    { id: "mistral", cx: 192, cy: 76, color: "#d97706", logo: "/logos/mistral.svg", lx: 200, ly: 68 },
+                    { id: "llamaparse", cx: 286, cy: 82, color: "#db2777", logo: "/logos/llamaparse.svg", lx: 294, ly: 74 },
+                    { id: "azure", cx: 318, cy: 102, color: "#2563eb", logo: "/logos/azure.svg", lx: 294, ly: 94 },
+                  ].map((pt) => (
+                    <g key={pt.id}>
+                      <circle cx={pt.cx} cy={pt.cy} r="4.2" fill={pt.color} />
+                      <image href={pt.logo} x={pt.lx} y={pt.ly} width="15" height="15" />
+                    </g>
+                  ))}
+                </svg>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {(showOwnFlow || uploads.length > 0) && (
+          <>
+            <section className="su-sec" id="own-documents">
+              <div>
+                <div className="su-sec-title">Documents</div>
+                <div className="su-sec-meta">
+                  PDF, DOCX or PPTX, or a .zip of them. Up to {MAX_PAGES_PER_RUN.toLocaleString("en-US")} pages per run.
+                  {zdr && " Deleted 24 hours after the run. Results stay."}
+                </div>
+              </div>
+              <div className="su-fields">
+                <div>
+                  {
+                    // biome-ignore lint/a11y/useSemanticElements: the design's dropzone is a bar containing interactive buttons.
+                    <div
+                      className={`dropzone dz-bar${over ? " over" : ""}`}
+                      role="region"
+                      aria-label="Document upload"
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setOver(true);
+                      }}
+                      onDragLeave={() => setOver(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setOver(false);
+                        add(e.dataTransfer.files);
                       }}
                     >
-                      Clear all
-                    </button>
-                  </div>
-                  {filesOpen && (
-                    <div className="sf-chips">
-                      {uploads.map((u) => (
-                        <span key={u.id} className="sf-chip" title={u.error}>
-                          <span className="sf-chip-n" style={u.error ? { color: "var(--carmine-600)" } : undefined}>
-                            {u.name}
-                            {u.error
-                              ? ` · ${u.error}`
-                              : u.documentId !== undefined
-                                ? ""
-                                : u.unzipping
-                                  ? " · unzipping"
-                                  : u.sent === undefined
-                                    ? " · counting pages"
-                                    : u.sent < 1
-                                      ? ` · uploading ${Math.round(u.sent * 100)}%`
-                                      : " · reading"}
+                      <div className="dz-bar-left">
+                        <Icon name="file-up" className="dz-icon" />
+                        <span className="dz-copy">Drop documents here to compare parsers</span>
+                      </div>
+                      <div className="dz-bar-acts">
+                        <button className="btn" type="button" onClick={() => fileInput.current?.click()}>
+                          <span className="btn-label">Choose file</span>
+                        </button>
+                        <button className="btn" type="button" onClick={() => setSamplesOpen(true)}>
+                          <span className="btn-label">Try a sample</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    multiple
+                    hidden
+                    accept=".pdf,.docx,.pptx,.zip"
+                    onChange={(e) => add(e.target.files)}
+                  />
+                  {uploads.length > 0 && (
+                    // biome-ignore lint/a11y/noStaticElementInteractions: more files can be dropped onto the list.
+                    <div
+                      className="set-files"
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        add(e.dataTransfer.files);
+                      }}
+                    >
+                      <div className="sf-head">
+                        <button
+                          className="sf-group"
+                          type="button"
+                          aria-expanded={filesOpen}
+                          onClick={() => setFilesOpen(!filesOpen)}
+                        >
+                          <Icon name="files" />
+                          <span className="sf-name">{plural(uploads.length, "document")}</span>
+                          <span className="sf-meta">
+                            {plural(pages, "page")}
+                            {reading > 0 && ` · ${reading} reading`}
+                            {failed > 0 && ` · ${failed} failed`}
                           </span>
-                          <button
-                            className="sf-x"
-                            type="button"
-                            aria-label={`Remove ${u.name}`}
-                            onClick={() => setUploads((list) => list.filter((x) => x.id !== u.id))}
-                          >
-                            <Icon name="x" />
-                          </button>
-                        </span>
-                      ))}
+                          <Icon name="chevron-down" className="sf-chev" />
+                        </button>
+                        <button
+                          className="dl-act sf-clear"
+                          type="button"
+                          onClick={() => {
+                            setUploads([]);
+                            setFilesOpen(false);
+                          }}
+                        >
+                          Clear all
+                        </button>
+                      </div>
+                      {filesOpen && (
+                        <div className="sf-chips">
+                          {uploads.map((u) => (
+                            <span key={u.id} className="sf-chip" title={u.error}>
+                              <span className="sf-chip-n" style={u.error ? { color: "var(--carmine-600)" } : undefined}>
+                                {u.name}
+                                {u.error
+                                  ? ` · ${u.error}`
+                                  : u.documentId !== undefined
+                                    ? ""
+                                    : u.unzipping
+                                      ? " · unzipping"
+                                      : u.sent === undefined
+                                        ? " · counting pages"
+                                        : u.sent < 1
+                                          ? ` · uploading ${Math.round(u.sent * 100)}%`
+                                          : " · reading"}
+                              </span>
+                              <button
+                                className="sf-x"
+                                type="button"
+                                aria-label={`Remove ${u.name}`}
+                                onClick={() => setUploads((list) => list.filter((x) => x.id !== u.id))}
+                              >
+                                <Icon name="x" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
-            </div>
-          </div>
-        </section>
+              </div>
+            </section>
 
-        <section className="su-sec">
-          <div>
-            <div className="su-sec-title">Providers</div>
-            <div className="su-sec-meta">Price per 1,000 pages.</div>
-          </div>
-          <div className="su-fields" id="providers">
-            <div className="pv-group">
-              <div className="mg-label">Included</div>
-              <div className="pv-list">{groups.included.map(row)}</div>
-            </div>
-            <div className="pv-group">
-              <div className="mg-label">Your API key</div>
-              <div className="pv-list">{groups.byok.map(row)}</div>
-            </div>
-          </div>
-        </section>
+            <section className="su-sec">
+              <div>
+                <div className="su-sec-title">Providers</div>
+                <div className="su-sec-meta">Price per 1,000 pages.</div>
+                <a
+                  className="su-missing-parser"
+                  href="mailto:srivibha@reducto.ai?subject=Request%20to%20add%20a%20parser%20to%20ParseJudge&body=Parser%20or%20model%20name%3A%0ADocs%20%2F%20API%20link%3A%0AAre%20you%20from%20the%20provider%20team%3F%20(yes%2Fno)%3A%0A"
+                >
+                  Missing a parser? Request to add it →
+                </a>
+              </div>
+              <div className="su-fields" id="providers">
+                <div className="pv-group">
+                  <div className="mg-label">Included</div>
+                  <div className="pv-list">{groups.included.map(row)}</div>
+                </div>
+                <div className="pv-group">
+                  <div className="mg-label">Your API key</div>
+                  <div className="pv-list">{groups.byok.map(row)}</div>
+                </div>
+              </div>
+            </section>
 
-        <section className="su-sec su-run" aria-label="Run summary">
-          <div />
-          <div className="su-run-in">
-            <span className="su-note">
-              {reading > 0 && <span className="spin" />}
-              {status}
-            </span>
-            <span className="sp" />
-            {problem && <span className="su-run-err">{problem}</span>}
-            <button
-              className="btn primary"
-              type="button"
-              disabled={starting || ready.length === 0 || reading > 0 || chosen.length === 0 || missingKey || overLimit}
-              onClick={start}
-            >
-              <span className="btn-label">Start evaluation</span>
-              <Icon name="arrow-right" />
-            </button>
-          </div>
-        </section>
+            <section className="su-sec su-run" aria-label="Run summary">
+              <div />
+              <div className="su-run-in">
+                <span className="su-note">
+                  {reading > 0 && <span className="spin" />}
+                  {status}
+                </span>
+                <span className="sp" />
+                {problem && <span className="su-run-err">{problem}</span>}
+                <button
+                  className="btn primary"
+                  type="button"
+                  disabled={starting || ready.length === 0 || reading > 0 || chosen.length === 0 || missingKey || overLimit}
+                  onClick={start}
+                >
+                  <span className="btn-label">Start evaluation</span>
+                  <Icon name="arrow-right" />
+                </button>
+              </div>
+            </section>
+          </>
+        )}
 
         {user && <PreviousRuns presets={presets} />}
         <SiteFoot />
