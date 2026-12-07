@@ -21,7 +21,7 @@
   "vars": {
     "PUBLIC_URL": "http://localhost:8787",
     "JUDGE_MODEL": "gpt-6.1-sol",
-    "JUDGE_FALLBACK_MODELS": "gpt-5.5,gpt-5.2",
+    "JUDGE_FALLBACK_MODELS": "gpt-5.6-sol,gpt-5.5",
     "OPENAI_BASE_URL": "https://api.openai.com/v1",
     "OPENAI_AUTH_URL": "https://auth.openai.com/oauth/token",
     // OpenAI project "ParseJudge": OIDC workload identity provider, the service account it maps to, and the JWT claims it trusts.
