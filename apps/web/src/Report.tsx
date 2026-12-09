@@ -93,10 +93,7 @@ export const Report = ({
     () => [...(summary?.presets ?? [])].sort((a, b) => shown(b.meanScore) - shown(a.meanScore) || fastest(a, b)),
     [summary],
   );
-  const routedPresets = useMemo(
-    () => ranked.filter((p) => (p.routingBreakdown?.length ?? 0) > 0),
-    [ranked],
-  );
+  const routedPresets = useMemo(() => ranked.filter((p) => (p.routingBreakdown?.length ?? 0) > 0), [ranked]);
   const name = (id: string) => {
     const preset = byId.get(id);
     if (!preset) return summary?.presets.find((p) => p.presetId === id)?.label ?? id;
@@ -376,11 +373,7 @@ export const Report = ({
             <div className="rt-split">
               <div className="rt-bar" role="img" aria-label={tiers.map((t) => `${pct(t.share)} ${t.model}`).join(", ")}>
                 {tiers.map((t, i) => (
-                  <span
-                    key={t.model}
-                    className={`rt-seg rt-seg-${i}`}
-                    style={{ width: grown ? `${t.share * 100}%` : 0 }}
-                  />
+                  <span key={t.model} className={`rt-seg rt-seg-${i}`} style={{ width: grown ? `${t.share * 100}%` : 0 }} />
                 ))}
               </div>
               <div className="rt-legend">
