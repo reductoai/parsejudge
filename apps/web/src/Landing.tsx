@@ -870,7 +870,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
             <div className="su-path-head">
               <h2 className="su-path-title">See results on sample data</h2>
               <p className="su-path-desc">
-                Explore 2,000 pre-scored pages across 18 models. Filter by industry and document type.
+                Explore 2,000 pre-scored pages across 20 models. Filter by industry and document type.
               </p>
               <Go className="su-path-cta is-primary" to="/parsearena">
                 Explore results →
