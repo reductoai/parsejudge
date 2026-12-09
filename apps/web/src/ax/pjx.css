@@ -3266,6 +3266,9 @@
 .pjx .s-plum {
   --sc: var(--plum-600);
 }
+.pjx .s-plum-soft {
+  --sc: var(--plum-300);
+}
 .pjx .s-slate {
   --sc: var(--slate-500);
 }
@@ -3382,6 +3385,68 @@
 }
 .pjx .lb .trow > .num.soft {
   color: var(--text-secondary);
+}
+
+.pjx .rt-split {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.pjx .rt-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--grey-100);
+  gap: 2px;
+}
+.pjx .rt-seg {
+  display: block;
+  height: 100%;
+  width: 0;
+  transition: width var(--dur-glide) var(--ease-out);
+}
+.pjx .rt-seg-0 {
+  background: var(--plum-600);
+}
+.pjx .rt-seg-1 {
+  background: var(--plum-300);
+}
+.pjx .rt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.pjx .rt-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pjx .rt-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.pjx .rt-leg-name {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.pjx .rt-leg-val {
+  font-variant-numeric: tabular-nums;
+}
+.pjx .wf-table.rt-table {
+  border: 0;
+  border-radius: 0;
+}
+.pjx .rt-table .thead,
+.pjx .rt-table .trow {
+  grid-template-columns: minmax(140px, 1.2fr) 92px minmax(160px, 1.3fr) 110px 96px 104px;
+  min-width: 680px;
 }
 
 .pjx .rp-charts {

@@ -93,6 +93,10 @@ export const Report = ({
     () => [...(summary?.presets ?? [])].sort((a, b) => shown(b.meanScore) - shown(a.meanScore) || fastest(a, b)),
     [summary],
   );
+  const routedPresets = useMemo(
+    () => ranked.filter((p) => (p.routingBreakdown?.length ?? 0) > 0),
+    [ranked],
+  );
   const name = (id: string) => {
     const preset = byId.get(id);
     if (!preset) return summary?.presets.find((p) => p.presetId === id)?.label ?? id;
@@ -313,7 +317,15 @@ export const Report = ({
                 <div className="who">
                   <div className="who-t">
                     <div className="who-n">{preset ? providerName(preset.provider) : p.label}</div>
-                    <div className="who-m">{preset?.mode}</div>
+                    <div className="who-m">
+                      {preset?.mode}
+                      {p.routingBreakdown && p.routingBreakdown.length > 0 && (
+                        <>
+                          {preset?.mode ? " · " : ""}
+                          {p.routingBreakdown.map((t) => `${pct(t.share)} ${t.model}`).join(" / ")}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div>
@@ -344,6 +356,98 @@ export const Report = ({
           })}
         </div>
       </section>
+
+      {routedPresets.map((p) => {
+        const tiers = p.routingBreakdown ?? [];
+        const totalPages = tiers.reduce((sum, t) => sum + t.pages, 0);
+        const preset = byId.get(p.presetId);
+        const heading =
+          routedPresets.length > 1
+            ? `${preset ? `${providerName(preset.provider)} ${preset.mode}` : p.label} breakdown`
+            : "Auto Router breakdown";
+        return (
+          <section key={p.presetId} className="rp-card rt-card">
+            <div className="rp-sec-h">
+              <h2>{heading}</h2>
+              <span className="rp-count">
+                {totalPages.toLocaleString("en-US")} {totalPages === 1 ? "page" : "pages"} routed
+              </span>
+            </div>
+            <div className="rt-split">
+              <div className="rt-bar" role="img" aria-label={tiers.map((t) => `${pct(t.share)} ${t.model}`).join(", ")}>
+                {tiers.map((t, i) => (
+                  <span
+                    key={t.model}
+                    className={`rt-seg rt-seg-${i}`}
+                    style={{ width: grown ? `${t.share * 100}%` : 0 }}
+                  />
+                ))}
+              </div>
+              <div className="rt-legend">
+                {tiers.map((t, i) => (
+                  <span key={t.model} className="rt-leg-item">
+                    <span className={`rt-dot rt-seg-${i}`} />
+                    <span className="rt-leg-name">{t.model}</span>
+                    <span className="rt-leg-val">
+                      {pct(t.share)} ({t.pages.toLocaleString("en-US")} {t.pages === 1 ? "page" : "pages"})
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="wf-table lb rt-table">
+              <div className="thead">
+                <div>Model</div>
+                <div className="num">Share</div>
+                <div>Mean score</div>
+                <div className="num">High severity</div>
+                <div className="num">$ / 1k pages</div>
+                <div className="num">p50 · p95</div>
+              </div>
+              {tiers.map((t, i) => (
+                <div key={t.model} className={`trow ${i === 0 ? "s-plum" : "s-plum-soft"}`}>
+                  <div className="who">
+                    <span className={`rt-dot rt-seg-${i}`} />
+                    <div className="who-t">
+                      <div className="who-n">{t.model}</div>
+                    </div>
+                  </div>
+                  <div className="num">
+                    {pct(t.share)}
+                    <div className="rp-stat">
+                      {t.pages.toLocaleString("en-US")} {t.pages === 1 ? "page" : "pages"}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="score">
+                      <span className="score-n">{t.meanScore === null ? "–" : t.meanScore.toFixed(1)}</span>
+                      <span className="score-bar">
+                        <span style={{ width: grown ? `${(t.meanScore ?? 0) * 10}%` : 0 }} />
+                      </span>
+                    </div>
+                    <div className="rp-stat">Median {t.medianScore === null ? "–" : t.medianScore.toFixed(1)}</div>
+                  </div>
+                  <div className="num">
+                    {t.highSeverityRate === null ? "–" : pct(t.highSeverityRate)}
+                    <div className="rp-stat" title="95% Wilson confidence interval">
+                      95% CI{" "}
+                      {t.highSeverityInterval === null
+                        ? "–"
+                        : `${pct(t.highSeverityInterval.low)}–${pct(t.highSeverityInterval.high)}`}
+                    </div>
+                  </div>
+                  <div className="num">{t.observedCostUsdPerPage === null ? "–" : perK(t.observedCostUsdPerPage)}</div>
+                  <div className="num soft">
+                    {t.latencyMsP50 === null && t.latencyMsP95 === null
+                      ? "–"
+                      : `${secs(t.latencyMsP50)} · ${secs(t.latencyMsP95)} s`}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
 
       <section className="rp-charts">
         <div className="rp-card">
