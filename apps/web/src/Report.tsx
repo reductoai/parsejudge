@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Preset, type PresetSummary, type Run } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
 import { type HeadToHead, mountReport, type PageRow } from "./ax/report-charts.ts";
@@ -93,6 +93,7 @@ export const Report = ({
     () => [...(summary?.presets ?? [])].sort((a, b) => shown(b.meanScore) - shown(a.meanScore) || fastest(a, b)),
     [summary],
   );
+  const hasRoutingBreakdown = useMemo(() => ranked.some((p) => (p.routingBreakdown?.length ?? 0) > 0), [ranked]);
   const name = (id: string) => {
     const preset = byId.get(id);
     if (!preset) return summary?.presets.find((p) => p.presetId === id)?.label ?? id;
@@ -307,42 +308,100 @@ export const Report = ({
           </div>
           {rows.map((p) => {
             const preset = byId.get(p.presetId);
+            const tone = tones.get(p.presetId);
+            const tiers = p.routingBreakdown ?? [];
+            const hasTiers = tiers.length > 0;
             return (
-              <div key={p.presetId} className={`trow s-${tones.get(p.presetId)}`}>
-                <div className="rank">{rank.get(p.presetId)}</div>
-                <div className="who">
-                  <div className="who-t">
-                    <div className="who-n">{preset ? providerName(preset.provider) : p.label}</div>
-                    <div className="who-m">{preset?.mode}</div>
+              <Fragment key={p.presetId}>
+                <div className={`trow s-${tone}${hasTiers ? " rt-parent" : ""}`}>
+                  <div className="rank">{rank.get(p.presetId)}</div>
+                  <div className="who">
+                    <div className="who-t">
+                      <div className="who-n">{preset ? providerName(preset.provider) : p.label}</div>
+                      <div className="who-m">{preset?.mode}</div>
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <div className="score">
-                    <span className="score-n">{p.meanScore === null ? "–" : p.meanScore.toFixed(1)}</span>
-                    <span className="score-bar">
-                      <span style={{ width: grown ? `${(p.meanScore ?? 0) * 10}%` : 0 }} />
-                    </span>
+                  <div>
+                    <div className="score">
+                      <span className="score-n">{p.meanScore === null ? "–" : p.meanScore.toFixed(1)}</span>
+                      <span className="score-bar">
+                        <span style={{ width: grown ? `${(p.meanScore ?? 0) * 10}%` : 0 }} />
+                      </span>
+                    </div>
+                    <div className="rp-stat">Median {p.medianScore === null ? "–" : p.medianScore.toFixed(1)}</div>
                   </div>
-                  <div className="rp-stat">Median {p.medianScore === null ? "–" : p.medianScore.toFixed(1)}</div>
-                </div>
-                <div className="num">
-                  {p.highSeverityRate === null ? "–" : pct(p.highSeverityRate)}
-                  <div className="rp-stat" title="95% Wilson confidence interval">
-                    95% CI{" "}
-                    {p.highSeverityInterval === null
-                      ? "–"
-                      : `${pct(p.highSeverityInterval.low)}–${pct(p.highSeverityInterval.high)}`}
+                  <div className="num">
+                    {p.highSeverityRate === null ? "–" : pct(p.highSeverityRate)}
+                    <div className="rp-stat" title="95% Wilson confidence interval">
+                      95% CI{" "}
+                      {p.highSeverityInterval === null
+                        ? "–"
+                        : `${pct(p.highSeverityInterval.low)}–${pct(p.highSeverityInterval.high)}`}
+                    </div>
                   </div>
+                  <div className="num">{perK(costPerPage(p, preset))}</div>
+                  <div className="num soft">
+                    {secs(p.latencyMsP50)} · {secs(p.latencyMsP95)} s
+                  </div>
+                  <div className="num soft">{failedOf(p)}</div>
                 </div>
-                <div className="num">{perK(costPerPage(p, preset))}</div>
-                <div className="num soft">
-                  {secs(p.latencyMsP50)} · {secs(p.latencyMsP95)} s
-                </div>
-                <div className="num soft">{failedOf(p)}</div>
-              </div>
+                {tiers.map((t, i) => (
+                  <div
+                    key={`${p.presetId}:${t.model}`}
+                    className={`trow rt-sub s-${tone}${i === 0 ? " rt-sub-first" : ""}${i === tiers.length - 1 ? " rt-sub-last" : ""}`}
+                  >
+                    <div className="rank" />
+                    <div className="who">
+                      <div className="who-t">
+                        <div className="who-n">
+                          <span className="rt-tier-dot" />
+                          <span>Routed to {t.model}</span>
+                        </div>
+                        <div className="who-m">
+                          <span className="rt-share-pill">{pct(t.share)} of pages</span>
+                          <span>
+                            {t.pages.toLocaleString("en-US")} {t.pages === 1 ? "page" : "pages"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="score">
+                        <span className="score-n">{t.meanScore === null ? "–" : t.meanScore.toFixed(1)}</span>
+                        <span className="score-bar">
+                          <span style={{ width: grown ? `${(t.meanScore ?? 0) * 10}%` : 0 }} />
+                        </span>
+                      </div>
+                      <div className="rp-stat">Median {t.medianScore === null ? "–" : t.medianScore.toFixed(1)}</div>
+                    </div>
+                    <div className="num">
+                      {t.highSeverityRate === null ? "–" : pct(t.highSeverityRate)}
+                      <div className="rp-stat" title="95% Wilson confidence interval">
+                        95% CI{" "}
+                        {t.highSeverityInterval === null
+                          ? "–"
+                          : `${pct(t.highSeverityInterval.low)}–${pct(t.highSeverityInterval.high)}`}
+                      </div>
+                    </div>
+                    <div className="num">{t.observedCostUsdPerPage === null ? "–" : perK(t.observedCostUsdPerPage)}</div>
+                    <div className="num soft">
+                      {t.latencyMsP50 === null && t.latencyMsP95 === null
+                        ? "–"
+                        : `${secs(t.latencyMsP50)} · ${secs(t.latencyMsP95)} s`}
+                    </div>
+                    <div className="num soft" />
+                  </div>
+                ))}
+              </Fragment>
             );
           })}
         </div>
+        {hasRoutingBreakdown && (
+          <p className="rt-note">
+            Scores in routed rows reflect only the pages sent to each model, so they are not directly comparable on the same
+            pages.
+          </p>
+        )}
       </section>
 
       <section className="rp-charts">

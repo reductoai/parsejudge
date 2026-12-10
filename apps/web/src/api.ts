@@ -14,6 +14,19 @@ export interface Interval {
   readonly high: number;
 }
 
+export interface RoutingTierSummary {
+  readonly model: string;
+  readonly pages: number;
+  readonly share: number;
+  readonly meanScore: number | null;
+  readonly medianScore: number | null;
+  readonly highSeverityRate: number | null;
+  readonly highSeverityInterval: Interval | null;
+  readonly observedCostUsdPerPage: number | null;
+  readonly latencyMsP50: number | null;
+  readonly latencyMsP95: number | null;
+}
+
 export interface PresetSummary {
   readonly presetId: string;
   readonly label: string;
@@ -30,6 +43,7 @@ export interface PresetSummary {
   readonly latencyMsMean: number | null;
   readonly latencyMsP50: number | null;
   readonly latencyMsP95: number | null;
+  readonly routingBreakdown?: ReadonlyArray<RoutingTierSummary>;
 }
 
 export interface RunSummary {
