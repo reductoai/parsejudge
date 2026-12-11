@@ -878,73 +878,6 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                {/* 0. Live instant-takeaway summary cards (update dynamically with active filters) */}
-                {activePageCount > 0 &&
-                  rankedRows.length > 0 &&
-                  (() => {
-                    const highestAccuracy = rankedRows[0];
-                    const tableBest = [...rankedRows]
-                      .filter((r) => r.subsetMeans.table !== null && r.subsetMeans.table !== undefined)
-                      .sort((a, b) => (b.subsetMeans.table ?? -1) - (a.subsetMeans.table ?? -1))[0];
-                    return (
-                      <section className="pa-takeaways" aria-label="Accuracy and price highlights for current filter">
-                        {highestAccuracy && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => jumpToInspectModel(highestAccuracy.model.id)}
-                          >
-                            <span className="pa-tk-label">
-                              {isFiltered ? `Highest Accuracy (${activeSliceLabel})` : "Highest Accuracy"}
-                            </span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={highestAccuracy.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(highestAccuracy.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(highestAccuracy.sliceMean)}`}>
-                                {highestAccuracy.sliceMean.toFixed(2)}
-                              </span>
-                            </div>
-                            <div className="pa-tk-price-row">
-                              <span className="pa-tk-price">
-                                {fmtPrice(highestAccuracy.model.listPricePer1k)}
-                                {highestAccuracy.model.listPricePer1k !== null ? " / 1,000 pages" : ""}
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              Top blind accuracy score across {activePageCount.toLocaleString("en-US")} pages · Accuracy only
-                            </span>
-                          </button>
-                        )}
-                        {tableBest && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => setSubsetFilter(subsetFilter === "table" ? "all" : "table")}
-                          >
-                            <span className="pa-tk-label">Highest Table Accuracy</span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={tableBest.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(tableBest.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(tableBest.subsetMeans.table ?? 0)}`}>
-                                {(tableBest.subsetMeans.table ?? 0).toFixed(2)}
-                              </span>
-                            </div>
-                            <div className="pa-tk-price-row">
-                              <span className="pa-tk-price">
-                                {fmtPrice(tableBest.model.listPricePer1k)}
-                                {tableBest.model.listPricePer1k !== null ? " / 1,000 pages" : ""}
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              Top table extraction score · Click to{" "}
-                              {subsetFilter === "table" ? "show all types" : "filter to Tables"}
-                            </span>
-                          </button>
-                        )}
-                      </section>
-                    );
-                  })()}
-
                 {/* 1. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
                 <section className="pa-section" aria-labelledby="pa-rankings-h">
                   <div className="pa-sec-head">
@@ -1079,7 +1012,7 @@ export const ParseArena = () => {
                             <th className={`num pa-price-col${sortBy === "price" ? " is-active-col" : ""}`}>
                               <button
                                 type="button"
-                                className={`pa-col-sort${sortBy === "price" ? " is-active" : ""}`}
+                                className="pa-col-sort pa-col-strong"
                                 onClick={() => setSortBy(sortBy === "price" ? "score" : "price")}
                                 title="Sort by price per 1,000 pages (lowest first)"
                               >
