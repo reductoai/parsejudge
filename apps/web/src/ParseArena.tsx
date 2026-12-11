@@ -445,19 +445,20 @@ export const ParseArena = () => {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const normalizedQuery = modelQuery.trim().toLowerCase();
+  const sortedRankedRows = useMemo(() => {
+    if (sortBy !== "price") return rankedRows;
+    return [...rankedRows].sort((a, b) => {
+      const pa = a.model.listPricePer1k;
+      const pb = b.model.listPricePer1k;
+      if (pa === null && pb === null) return b.sliceMean - a.sliceMean;
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return pa - pb || b.sliceMean - a.sliceMean;
+    });
+  }, [rankedRows, sortBy]);
+
   const visibleRankedRows = useMemo(() => {
-    const ordered =
-      sortBy === "price"
-        ? [...rankedRows].sort((a, b) => {
-            const pa = a.model.listPricePer1k;
-            const pb = b.model.listPricePer1k;
-            if (pa === null && pb === null) return b.sliceMean - a.sliceMean;
-            if (pa === null) return 1;
-            if (pb === null) return -1;
-            return pa - pb || b.sliceMean - a.sliceMean;
-          })
-        : rankedRows;
-    const withRank = ordered.map((row, idx) => ({ row, rank: idx + 1 }));
+    const withRank = sortedRankedRows.map((row, idx) => ({ row, rank: idx + 1 }));
     if (!normalizedQuery) return withRank;
     return withRank.filter(({ row }) => {
       const m = row.model;
@@ -468,7 +469,7 @@ export const ParseArena = () => {
         m.category.toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [rankedRows, normalizedQuery, sortBy]);
+  }, [sortedRankedRows, normalizedQuery]);
 
   // Checked rows (respecting current ranking order + category filter)
   const checkedRows = useMemo(() => rankedRows.filter((r) => selectedSet.has(r.model.id)), [rankedRows, selectedSet]);
@@ -1047,7 +1048,7 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           className="pa-chip-btn"
-                          onClick={() => setSelectedIds(rankedRows.slice(0, 5).map((r) => r.model.id))}
+                          onClick={() => setSelectedIds(sortedRankedRows.slice(0, 5).map((r) => r.model.id))}
                         >
                           Top 5
                         </button>
@@ -1057,7 +1058,7 @@ export const ParseArena = () => {
                             className="pa-chip-btn"
                             onClick={() =>
                               setSelectedIds(
-                                rankedRows
+                                sortedRankedRows
                                   .filter((r) => r.model.category === "Parser")
                                   .slice(0, 5)
                                   .map((r) => r.model.id),
@@ -1070,9 +1071,9 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           className="pa-chip-btn"
-                          onClick={() => setSelectedIds(rankedRows.map((r) => r.model.id))}
+                          onClick={() => setSelectedIds(sortedRankedRows.map((r) => r.model.id))}
                         >
-                          All ({rankedRows.length})
+                          All ({sortedRankedRows.length})
                         </button>
                       </div>
                       {(filteredSamples[0] ?? samples[0]) && (
@@ -1111,8 +1112,11 @@ export const ParseArena = () => {
                                 type="button"
                                 className={`pa-col-sort${sortBy === "score" && subsetFilter === "all" ? " is-active" : ""}`}
                                 onClick={() => {
-                                  setSortBy("score");
-                                  setSubsetFilter("all");
+                                  if (sortBy !== "score") {
+                                    setSortBy("score");
+                                  } else {
+                                    setSubsetFilter("all");
+                                  }
                                 }}
                               >
                                 {subsetFilter === "all" ? "Accuracy" : "Selected"}
