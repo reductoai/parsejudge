@@ -886,27 +886,6 @@ export const ParseArena = () => {
                     const tableBest = [...rankedRows]
                       .filter((r) => r.subsetMeans.table !== null && r.subsetMeans.table !== undefined)
                       .sort((a, b) => (b.subsetMeans.table ?? -1) - (a.subsetMeans.table ?? -1))[0];
-                    const bestValueCandidate = [...rankedRows]
-                      .filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0)
-                      .sort((a, b) => {
-                        const pa = a.model.listPricePer1k ?? 99;
-                        const pb = b.model.listPricePer1k ?? 99;
-                        const va = a.sliceMean - Math.log10(pa + 0.5) * 0.65;
-                        const vb = b.sliceMean - Math.log10(pb + 0.5) * 0.65;
-                        return vb - va;
-                      })[0];
-                    const topPrice = highestAccuracy?.model.listPricePer1k ?? null;
-                    const bestValPrice = bestValueCandidate?.model.listPricePer1k ?? null;
-                    const bestValue =
-                      bestValueCandidate &&
-                      bestValPrice !== null &&
-                      (bestValueCandidate.model.id !== highestAccuracy?.model.id || (topPrice !== null && topPrice <= 5))
-                        ? bestValueCandidate
-                        : null;
-                    const savingsRatio =
-                      topPrice !== null && bestValPrice !== null && topPrice > bestValPrice * 1.25
-                        ? Math.round(topPrice / bestValPrice)
-                        : null;
                     return (
                       <section className="pa-takeaways" aria-label="Accuracy and price highlights for current filter">
                         {highestAccuracy && (
@@ -959,32 +938,6 @@ export const ParseArena = () => {
                             <span className="pa-tk-sub">
                               Top table extraction score · Click to{" "}
                               {subsetFilter === "table" ? "show all types" : "filter to Tables"}
-                            </span>
-                          </button>
-                        )}
-                        {bestValue && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => jumpToInspectModel(bestValue.model.id)}
-                          >
-                            <span className="pa-tk-label">Best Value</span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={bestValue.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(bestValue.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(bestValue.sliceMean)}`}>
-                                {bestValue.sliceMean.toFixed(2)}
-                              </span>
-                            </div>
-                            <div className="pa-tk-price-row">
-                              <span className="pa-tk-price is-value">
-                                {fmtPrice(bestValue.model.listPricePer1k)} / 1,000 pages
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              {savingsRatio
-                                ? `${savingsRatio}x cheaper than highest accuracy · Strongest score per dollar`
-                                : "Strongest accuracy per dollar among priced providers"}
                             </span>
                           </button>
                         )}
