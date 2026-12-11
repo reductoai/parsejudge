@@ -1,7 +1,9 @@
 import DOMPurify from "dompurify";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { api, type JudgedError, type PageDetail, type PageParse, type Preset, type Run } from "./api.ts";
+import { api, type JudgedError, type LayoutBlock, type PageDetail, type PageParse, type Preset, type Run } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
+import { BboxOverlay } from "./BboxOverlay.tsx";
+import { colorForBlockType } from "./bboxColors.ts";
 import { type HeadToHeadFocus, h2hMatch, h2hQuery, verb } from "./h2h.ts";
 import { parseMarkdown, renderMath, wrapRawMath } from "./math.ts";
 import { providerName, SHORT_NAMES } from "./names.ts";
@@ -224,29 +226,147 @@ const linkBlocks = (root: HTMLElement, target: EventTarget | null) => {
   match.classList.add("linked");
 };
 
+const escapeAttr = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const hasLayoutBoxes = (parse: PageParse | undefined): boolean => (parse?.blocks ?? []).some((b) => b.bbox !== null);
+
+/** True when layout blocks cover enough of the parse output to render them directly in reading order. */
+const shouldRenderStructuredBlocks = (markdown: string, blocks: ReadonlyArray<LayoutBlock>): boolean => {
+  if (!blocks.some((b) => b.bbox !== null)) return false;
+  const mdLen = markdown.trim().length;
+  if (mdLen === 0) return true;
+  const blockLen = blocks.reduce((sum, b) => sum + b.content.trim().length, 0);
+  return blockLen >= mdLen * 0.45;
+};
+
+/** Links rendered markdown DOM blocks to partial layout blocks (e.g. figure-only providers) via word overlap. */
+const mapDomToBlocks = (root: HTMLElement, blocks: ReadonlyArray<LayoutBlock>) => {
+  const candidates = blocks
+    .filter((b) => b.bbox !== null && b.content.trim().length > 0)
+    .map((b) => ({ block: b, words: wordsOf(b.content) }));
+  if (candidates.length === 0) return;
+  for (const el of root.querySelectorAll<HTMLElement>(".lb")) {
+    const mine = WORDS.get(el);
+    if (mine === undefined || mine.size === 0) continue;
+    let bestBlock: LayoutBlock | null = null;
+    let top = LINK_MIN;
+    for (const c of candidates) {
+      const score = overlap(mine, c.words);
+      if (score >= top) {
+        top = score;
+        bestBlock = c.block;
+      }
+    }
+    if (bestBlock !== null) {
+      const color = colorForBlockType(bestBlock.type);
+      el.dataset.blockId = bestBlock.id;
+      el.dataset.blockType = bestBlock.type;
+      el.style.setProperty("--blk-color", color.hex);
+      el.style.setProperty("--blk-rgb", color.rgb);
+    }
+  }
+};
+
 const FlaggedOutput = ({
   markdown,
+  blocks,
   flags,
   column,
+  hoveredBlockId,
+  selectedBlockId,
+  scrollTarget,
+  onHoverBlock,
+  onSelectBlock,
   onFound,
 }: {
   readonly markdown: string;
+  readonly blocks: ReadonlyArray<LayoutBlock>;
   readonly column: number;
   readonly flags: ReadonlyArray<JudgedError>;
+  readonly hoveredBlockId: string | null;
+  readonly selectedBlockId: string | null;
+  readonly scrollTarget: { readonly id: string; readonly nonce: number } | null;
+  readonly onHoverBlock: (blockId: string | null) => void;
+  readonly onSelectBlock: (blockId: string) => void;
   readonly onFound: (marks: Array<Array<HTMLElement>>) => void;
 }) => {
-  const html = useMemo(() => DOMPurify.sanitize(parseMarkdown(markdown)), [markdown]);
+  const structured = useMemo(() => shouldRenderStructuredBlocks(markdown, blocks), [markdown, blocks]);
+  const html = useMemo(() => {
+    if (!structured) return DOMPurify.sanitize(parseMarkdown(markdown));
+    return blocks
+      .map((block) => {
+        const color = colorForBlockType(block.type);
+        const body =
+          block.content.trim().length > 0
+            ? DOMPurify.sanitize(parseMarkdown(block.content))
+            : `<div class="layout-block-empty">${escapeAttr(block.type)}</div>`;
+        const boxAttr = block.bbox !== null ? ` data-block-id="${escapeAttr(block.id)}"` : "";
+        return `<div class="layout-block${block.bbox !== null ? " has-box" : ""}"${boxAttr} data-block-type="${escapeAttr(block.type)}" style="--blk-color:${color.hex};--blk-rgb:${color.rgb}"><div class="layout-block-head"><span class="layout-block-badge">${escapeAttr(block.type)}</span></div><div class="layout-block-body">${body}</div></div>`;
+      })
+      .join("");
+  }, [structured, markdown, blocks]);
   const ref = useRef<HTMLDivElement>(null);
+  const lastHovered = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (ref.current === null) return;
     ref.current.innerHTML = html;
     wrapTables(ref.current);
     wrapRawMath(ref.current);
     tagBlocks(ref.current, column);
+    if (!structured && blocks.some((b) => b.bbox !== null)) mapDomToBlocks(ref.current, blocks);
     onFound(markQuotes(ref.current, flags));
     void renderMath(ref.current);
-  }, [html, flags, column, onFound]);
-  return <div ref={ref} className="markdown flagged-output" />;
+  }, [html, flags, column, onFound, structured, blocks]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-apply hover/selection classes after html resets innerHTML.
+  useEffect(() => {
+    const root = ref.current;
+    if (root === null) return;
+    for (const el of root.querySelectorAll<HTMLElement>("[data-block-id]")) {
+      const id = el.dataset.blockId ?? null;
+      el.classList.toggle("box-hovered", hoveredBlockId !== null && id === hoveredBlockId);
+      el.classList.toggle("box-selected", selectedBlockId !== null && id === selectedBlockId);
+    }
+  }, [hoveredBlockId, selectedBlockId, html]);
+
+  useEffect(() => {
+    if (scrollTarget === null || ref.current === null) return;
+    const target = ref.current.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(scrollTarget.id)}"]`);
+    if (target === null) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("box-pulse");
+    const timer = setTimeout(() => target.classList.remove("box-pulse"), 1200);
+    return () => clearTimeout(timer);
+  }, [scrollTarget]);
+
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover and click map layout blocks to page boxes.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: page boxes are also focusable buttons in the overlay.
+    <div
+      ref={ref}
+      className="markdown flagged-output"
+      onMouseMove={(e) => {
+        const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-block-id]") : null;
+        const id = el?.dataset.blockId ?? null;
+        if (id === lastHovered.current) return;
+        lastHovered.current = id;
+        onHoverBlock(id);
+      }}
+      onMouseLeave={() => {
+        if (lastHovered.current !== null) {
+          lastHovered.current = null;
+          onHoverBlock(null);
+        }
+      }}
+      onClick={(e) => {
+        if (e.target instanceof Element && e.target.closest("a,button")) return;
+        const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-block-id]") : null;
+        const id = el?.dataset.blockId;
+        if (id !== undefined) onSelectBlock(id);
+      }}
+    />
+  );
 };
 
 const FlagCard = ({
@@ -433,6 +553,11 @@ const Column = ({
   best,
   menu,
   focus,
+  hoveredBlockId,
+  selectedBlockId,
+  scrollTarget,
+  onHoverBlock,
+  onSelectBlock,
 }: {
   readonly column: number;
   readonly parse: PageParse;
@@ -440,8 +565,14 @@ const Column = ({
   readonly menu: React.ReactNode;
   /** Index of a flag to scroll to when the column opens. */
   readonly focus: number | null;
+  readonly hoveredBlockId: string | null;
+  readonly selectedBlockId: string | null;
+  readonly scrollTarget: { readonly id: string; readonly nonce: number } | null;
+  readonly onHoverBlock: (blockId: string | null) => void;
+  readonly onSelectBlock: (blockId: string) => void;
 }) => {
   const flags = useMemo(() => flagsOf(parse), [parse]);
+  const blocks = useMemo(() => parse.blocks ?? [], [parse.blocks]);
   const [found, setFound] = useState<Array<Array<HTMLElement>>>([]);
   useEffect(() => {
     const marks = focus === null ? undefined : found[focus];
@@ -464,7 +595,18 @@ const Column = ({
       </div>
       {parse.status === "succeeded" && parse.markdown !== null && (
         <div className="pc-col-body">
-          <FlaggedOutput markdown={parse.markdown} flags={flags} column={column} onFound={setFound} />
+          <FlaggedOutput
+            markdown={parse.markdown}
+            blocks={blocks}
+            flags={flags}
+            column={column}
+            hoveredBlockId={hoveredBlockId}
+            selectedBlockId={selectedBlockId}
+            scrollTarget={scrollTarget}
+            onHoverBlock={onHoverBlock}
+            onSelectBlock={onSelectBlock}
+            onFound={setFound}
+          />
         </div>
       )}
     </article>
@@ -698,8 +840,21 @@ export const PageCompare = ({
   }, [h2h]);
   const [sort, setSort] = useState<PageSort>({ key: "gap", desc: true });
   const [focus, setFocus] = useState<{ readonly presetId: string; readonly flag: number } | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page clears the focused flag.
-  useEffect(() => setFocus(null), [pageId]);
+  const [overlayMode, setOverlayMode] = useState<string | "off" | null>(null);
+  const [hoveredBlock, setHoveredBlock] = useState<{ readonly presetId: string; readonly blockId: string } | null>(null);
+  const [selectedBlock, setSelectedBlock] = useState<{ readonly presetId: string; readonly blockId: string } | null>(null);
+  const [scrollBlock, setScrollBlock] = useState<{
+    readonly presetId: string;
+    readonly id: string;
+    readonly nonce: number;
+  } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page clears focused flag and layout box selection.
+  useEffect(() => {
+    setFocus(null);
+    setHoveredBlock(null);
+    setSelectedBlock(null);
+    setScrollBlock(null);
+  }, [pageId]);
 
   const stats = useMemo(() => (run === null ? [] : pageStats(run)), [run]);
   const position = stats.findIndex((p) => p.id === pageId);
@@ -734,6 +889,7 @@ export const PageCompare = ({
       if (event.key === "=" || event.key === "+") zoom.setZoom(zoom.zoom + 0.25);
       if (event.key === "-") zoom.setZoom(zoom.zoom - 0.25);
       if (event.key === "0") zoom.setZoom(1);
+      if (event.key === "Escape") setSelectedBlock(null);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
@@ -791,6 +947,47 @@ export const PageCompare = ({
     localStorage.setItem(pairKey(shareId), JSON.stringify(pairNext));
     setFocus(flag === null ? null : { presetId, flag });
     go(pageId, "side");
+  };
+
+  const sideSlots = ([a, b] as const)
+    .map((id, slot) => ({ slot: slot === 0 ? ("A" as const) : ("B" as const), parse: parses.find((p) => p.presetId === id) }))
+    .filter((entry): entry is { readonly slot: "A" | "B"; readonly parse: PageParse } => entry.parse !== undefined);
+  const boxedSlots = sideSlots.filter((entry) => hasLayoutBoxes(entry.parse));
+  const boxedAll = ranked.filter(hasLayoutBoxes);
+  const availableOverlayParses = view === "side" ? boxedSlots.map((s) => s.parse) : boxedAll;
+  const activeOverlayParse =
+    overlayMode === "off"
+      ? null
+      : (availableOverlayParses.find((p) => p.presetId === overlayMode) ?? availableOverlayParses[0] ?? null);
+
+  const handleColumnHover = (presetId: string, blockId: string | null) => {
+    if (blockId === null) {
+      setHoveredBlock((prev) => (prev?.presetId === presetId ? null : prev));
+      return;
+    }
+    setHoveredBlock({ presetId, blockId });
+    if (overlayMode !== "off" && availableOverlayParses.some((p) => p.presetId === presetId)) {
+      setOverlayMode(presetId);
+    }
+  };
+
+  const handleColumnSelect = (presetId: string, blockId: string) => {
+    const parse = parses.find((p) => p.presetId === presetId);
+    const block = parse?.blocks?.find((bl) => bl.id === blockId);
+    const same = selectedBlock?.presetId === presetId && selectedBlock.blockId === blockId;
+    setSelectedBlock(same ? null : { presetId, blockId });
+    if (!same && availableOverlayParses.some((p) => p.presetId === presetId)) {
+      setOverlayMode(presetId);
+      if (block?.bbox !== null && block?.bbox !== undefined) zoom.scrollToBox(block.bbox);
+    }
+  };
+
+  const handleOverlaySelect = (presetId: string, blockId: string) => {
+    const same = selectedBlock?.presetId === presetId && selectedBlock.blockId === blockId;
+    setSelectedBlock(same ? null : { presetId, blockId });
+    if (!same) {
+      setScrollBlock((prev) => ({ presetId, id: blockId, nonce: (prev?.nonce ?? 0) + 1 }));
+    }
   };
 
   return (
@@ -876,9 +1073,65 @@ export const PageCompare = ({
           <div className="pc-original-in">
             <div className="pc-original-bar">
               <div className="eyebrow">Original</div>
-              <ZoomControls zoom={zoom.zoom} onZoom={zoom.setZoom} />
+              <div className="flex" style={{ gap: 8 }}>
+                {availableOverlayParses.length > 0 && (
+                  <div className="seg toggle bbox-toggle">
+                    {view === "side" ? (
+                      boxedSlots.map(({ slot, parse }) => (
+                        <button
+                          key={parse.presetId}
+                          type="button"
+                          className={activeOverlayParse?.presetId === parse.presetId ? "on" : ""}
+                          title={`Show ${name(parse.presetId)} layout boxes`}
+                          onClick={() => setOverlayMode(parse.presetId)}
+                        >
+                          {slot}
+                        </button>
+                      ))
+                    ) : (
+                      <button
+                        type="button"
+                        className={activeOverlayParse !== null ? "on" : ""}
+                        title={
+                          activeOverlayParse ? `Showing ${name(activeOverlayParse.presetId)} layout boxes` : "Show layout boxes"
+                        }
+                        onClick={() => setOverlayMode(availableOverlayParses[0]?.presetId ?? null)}
+                      >
+                        Boxes
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={overlayMode === "off" ? "on" : ""}
+                      title="Hide layout boxes"
+                      onClick={() => setOverlayMode("off")}
+                    >
+                      Off
+                    </button>
+                  </div>
+                )}
+                <ZoomControls zoom={zoom.zoom} onZoom={zoom.setZoom} />
+              </div>
             </div>
-            <ZoomImage src={current.imageUrl} alt={`${current.filename}, page ${current.index + 1}`} state={zoom} />
+            <ZoomImage
+              src={current.imageUrl}
+              alt={`${current.filename}, page ${current.index + 1}`}
+              state={zoom}
+              onBackgroundClick={() => setSelectedBlock(null)}
+              overlay={
+                activeOverlayParse !== null && (activeOverlayParse.blocks?.length ?? 0) > 0 ? (
+                  <BboxOverlay
+                    blocks={activeOverlayParse.blocks ?? []}
+                    hoveredId={hoveredBlock?.presetId === activeOverlayParse.presetId ? hoveredBlock.blockId : null}
+                    selectedId={selectedBlock?.presetId === activeOverlayParse.presetId ? selectedBlock.blockId : null}
+                    onHover={(blockId) =>
+                      setHoveredBlock(blockId === null ? null : { presetId: activeOverlayParse.presetId, blockId })
+                    }
+                    onSelect={(blockId) => handleOverlaySelect(activeOverlayParse.presetId, blockId)}
+                  />
+                ) : undefined
+              }
+            />
           </div>
         </aside>
         {detail === null && <p style={{ padding: 24 }}>Loading…</p>}
@@ -899,6 +1152,11 @@ export const PageCompare = ({
                   focus={focus?.presetId === parse.presetId ? focus.flag : null}
                   parse={parse}
                   best={parse.score === best}
+                  hoveredBlockId={hoveredBlock?.presetId === parse.presetId ? hoveredBlock.blockId : null}
+                  selectedBlockId={selectedBlock?.presetId === parse.presetId ? selectedBlock.blockId : null}
+                  scrollTarget={scrollBlock?.presetId === parse.presetId ? scrollBlock : null}
+                  onHoverBlock={(blockId) => handleColumnHover(parse.presetId, blockId)}
+                  onSelectBlock={(blockId) => handleColumnSelect(parse.presetId, blockId)}
                   menu={
                     <ProviderMenu
                       parses={parses}

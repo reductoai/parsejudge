@@ -20,14 +20,19 @@ const request = (key: string, req: HttpClientRequest.HttpClientRequest) => req.p
 
 const output = Effect.fn("reducto.output")(function* (raw: unknown) {
   const { result } = yield* decodeBody("reducto", Parsed, raw);
-  const chunks =
-    "url" in result
-      ? yield* decodeBody("reducto", Chunks, (yield* sendJson("reducto", HttpClientRequest.get(result.url))).body)
-      : result.chunks;
+  let resolvedRaw = raw;
+  let chunks: ReadonlyArray<{ readonly content: string }>;
+  if ("url" in result) {
+    const fetched = (yield* sendJson("reducto", HttpClientRequest.get(result.url))).body;
+    chunks = yield* decodeBody("reducto", Chunks, fetched);
+    resolvedRaw = { ...record(raw), result: { type: "full", chunks: fetched } };
+  } else {
+    chunks = result.chunks;
+  }
   const credits = number(record(record(raw).usage).credits);
   return {
     markdown: joinNonEmpty(chunks.map((chunk) => chunk.content)),
-    raw,
+    raw: resolvedRaw,
     ...(credits === undefined ? {} : { reportedCost: { usd: credits * CREDIT_USD, source: "provider" } }),
   } satisfies ParseOutput;
 });

@@ -97,12 +97,27 @@ export interface JudgedError {
   readonly quotes?: ReadonlyArray<{ readonly text: string; readonly occurrence: number }>;
 }
 
+export interface LayoutBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface LayoutBlock {
+  readonly id: string;
+  readonly type: string;
+  readonly content: string;
+  readonly bbox: LayoutBox | null;
+}
+
 export interface PageParse {
   readonly presetId: string;
   readonly status: string;
   readonly latencyMs: number | null;
   readonly queueMs: number | null;
   readonly markdown: string | null;
+  readonly blocks?: ReadonlyArray<LayoutBlock>;
   readonly error: string | null;
   /** Set when the parse succeeded with partial output, e.g. the provider hit its token limit. */
   readonly warning: string | null;
