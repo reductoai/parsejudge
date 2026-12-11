@@ -65,9 +65,9 @@ export const BboxOverlay = ({ blocks, hoveredId, selectedId, onHover, onSelect }
                 });
 
           const fillPath = [rectPath(item.bbox), ...holes.map(rectPath)].join(" ");
-          const fillOpacity = isSelected ? 0.24 : isHovered ? 0.2 : dimmed ? 0.05 : 0.12;
-          const strokeOpacity = isSelected ? 0.98 : isHovered ? 0.92 : dimmed ? 0.28 : 0.68;
-          const strokeWidth = isSelected ? 2.5 : isHovered ? 2 : 1.2;
+          const fillOpacity = isSelected ? 0.2 : isHovered ? 0.14 : 0;
+          const strokeOpacity = isSelected ? 0.95 : isHovered ? 0.88 : dimmed ? 0.2 : 0.42;
+          const strokeWidth = isSelected ? 2 : isHovered ? 1.6 : 1;
 
           return (
             <g key={item.id}>
