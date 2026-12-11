@@ -134,7 +134,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
       const matches: Array<{ node: Text; at: number }> = [];
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         const text = node as Text;
-        if (text.parentElement?.closest(".flag-badges,.math-out,.layout-block-head,.layout-block-empty")) continue;
+        if (text.parentElement?.closest(".flag-badges,.math-out,.layout-block-empty")) continue;
         for (let at = text.data.indexOf(q); at !== -1; at = text.data.indexOf(q, at + 1)) matches.push({ node: text, at });
       }
       const match = matches[quote.occurrence - 1];
@@ -343,7 +343,7 @@ const FlaggedOutput = ({
             ? DOMPurify.sanitize(parseMarkdown(block.content))
             : `<div class="layout-block-empty">${escapeAttr(block.type)}</div>`;
         const boxAttr = block.bbox !== null ? ` data-block-id="${escapeAttr(block.id)}"` : "";
-        return `<div class="layout-block${block.bbox !== null ? " has-box" : ""}"${boxAttr} data-block-type="${escapeAttr(block.type)}" style="--blk-color:${color.hex};--blk-rgb:${color.rgb}"><div class="layout-block-head"><span class="layout-block-badge">${escapeAttr(block.type)}</span></div><div class="layout-block-body">${body}</div></div>`;
+        return `<div class="layout-block${block.bbox !== null ? " has-box" : ""}"${boxAttr} data-block-type="${escapeAttr(block.type)}" style="--blk-color:${color.hex};--blk-rgb:${color.rgb}"><div class="layout-block-body">${body}</div></div>`;
       })
       .join("");
   }, [structured, markdown, blocks]);
