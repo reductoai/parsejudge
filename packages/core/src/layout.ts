@@ -480,6 +480,11 @@ const extractTextract = (raw: unknown): Array<LayoutBlock> => {
         });
       }
     }
+    for (const block of blocks) {
+      if (block.BlockType === "SIGNATURE") {
+        items.push({ type: "Signature", content: textractBlockText(block, byId), bbox: textractBox(block) });
+      }
+    }
     return finalize(items);
   }
 
@@ -644,14 +649,16 @@ const extractExtend = (raw: unknown): Array<LayoutBlock> => {
   const items: Array<{ type: string; content: string; bbox: LayoutBox | null }> = [];
   for (const rawChunk of chunks) {
     const chunk = record(rawChunk);
-    const chunkPage = record(record(chunk.metadata).page);
-    const chunkW = number(chunkPage.width);
-    const chunkH = number(chunkPage.height);
+    const chunkMeta = record(chunk.metadata);
+    const chunkPage = record(chunkMeta.page);
+    const chunkW = number(chunkPage.width) ?? number(chunkMeta.pageWidth);
+    const chunkH = number(chunkPage.height) ?? number(chunkMeta.pageHeight);
     for (const rawBlock of array(chunk.blocks)) {
       const block = record(rawBlock);
-      const blockPage = record(record(block.metadata).page);
-      const pageW = number(blockPage.width) ?? chunkW;
-      const pageH = number(blockPage.height) ?? chunkH;
+      const blockMeta = record(block.metadata);
+      const blockPage = record(blockMeta.page);
+      const pageW = number(blockPage.width) ?? number(blockMeta.pageWidth) ?? chunkW;
+      const pageH = number(blockPage.height) ?? number(blockMeta.pageHeight) ?? chunkH;
       const bbox = boxFromRect(block.boundingBox, pageW, pageH) ?? boxFromPolygon(block.polygon, pageW, pageH);
       const content = textOf(block);
       items.push({ type: string(block.type) ?? "Text", content, bbox });

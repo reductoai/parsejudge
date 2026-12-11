@@ -48,6 +48,7 @@ export const llamaparse: ProviderAdapter = {
       HttpClientRequest.get(`${BASE_URL}/${job}`).pipe(
         HttpClientRequest.bearerToken(key),
         HttpClientRequest.setUrlParam("expand", "markdown"),
+        HttpClientRequest.appendUrlParam("expand", "items"),
       ),
     );
     const { status, error_message } = (yield* decodeBody("llamaparse", Job, response.body)).job;
