@@ -187,6 +187,20 @@ const medianOf = (nums: ReadonlyArray<number>): number | null => {
   return sorted.length % 2 === 1 ? (sorted[mid] ?? null) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 };
 
+const priceTier = (price: number): "low" | "mid" | "high" => {
+  if (price <= 5) return "low";
+  if (price <= 15) return "mid";
+  return "high";
+};
+
+const priceBarPct = (price: number, maxPrice: number): number => {
+  if (maxPrice <= 0) return 0;
+  const num = Math.log10(Math.max(price, 0.1) + 0.5);
+  const den = Math.log10(Math.max(maxPrice, 0.1) + 0.5);
+  if (den <= 0) return 0;
+  return Math.max(8, Math.min(100, (num / den) * 100));
+};
+
 interface ComputedModelRow {
   readonly model: ModelSummary;
   readonly modelIdx: number;
@@ -232,7 +246,8 @@ export const ParseArena = () => {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [industryFilter, setIndustryFilter] = useState<string>("all");
   const [subsetFilter, setSubsetFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<"score" | "price">("score");
+  const [priceWeight, setPriceWeight] = useState<number>(0);
+  const sortBy: "score" | "price" | "weighted" = priceWeight === 0 ? "score" : priceWeight === 100 ? "price" : "weighted";
   const [modelQuery, setModelQuery] = useState<string>("");
 
   // Checkbox selection for detailed report graphs, H2H, and disagreement (top 5 preselected)
@@ -444,18 +459,48 @@ export const ParseArena = () => {
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const maxListPrice = useMemo(() => {
+    let max = 0;
+    for (const r of rankedRows) {
+      if (r.model.listPricePer1k !== null && r.model.listPricePer1k > max) {
+        max = r.model.listPricePer1k;
+      }
+    }
+    return max;
+  }, [rankedRows]);
+
   const normalizedQuery = modelQuery.trim().toLowerCase();
   const sortedRankedRows = useMemo(() => {
-    if (sortBy !== "price") return rankedRows;
-    return [...rankedRows].sort((a, b) => {
-      const pa = a.model.listPricePer1k;
-      const pb = b.model.listPricePer1k;
-      if (pa === null && pb === null) return b.sliceMean - a.sliceMean;
-      if (pa === null) return 1;
-      if (pb === null) return -1;
-      return pa - pb || b.sliceMean - a.sliceMean;
-    });
-  }, [rankedRows, sortBy]);
+    if (priceWeight === 0) return rankedRows;
+    if (priceWeight === 100) {
+      return [...rankedRows].sort((a, b) => {
+        const pa = a.model.listPricePer1k;
+        const pb = b.model.listPricePer1k;
+        if (pa === null && pb === null) return b.sliceMean - a.sliceMean;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pa - pb || b.sliceMean - a.sliceMean;
+      });
+    }
+    const priced = rankedRows.filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0);
+    if (priced.length === 0) return rankedRows;
+    const minScore = Math.min(...priced.map((r) => r.sliceMean));
+    const maxScore = Math.max(...priced.map((r) => r.sliceMean));
+    const scoreSpan = maxScore - minScore || 1;
+    const logPrices = priced.map((r) => Math.log10((r.model.listPricePer1k ?? 1) + 0.5));
+    const minLogP = Math.min(...logPrices);
+    const maxLogP = Math.max(...logPrices);
+    const priceSpan = maxLogP - minLogP || 1;
+    const w = priceWeight / 100;
+    const blend = (r: ComputedModelRow): number => {
+      const p = r.model.listPricePer1k;
+      if (p === null || p <= 0) return -1;
+      const accNorm = (r.sliceMean - minScore) / scoreSpan;
+      const costNorm = 1 - (Math.log10(p + 0.5) - minLogP) / priceSpan;
+      return (1 - w) * accNorm + w * costNorm;
+    };
+    return [...rankedRows].sort((a, b) => blend(b) - blend(a) || b.sliceMean - a.sliceMean);
+  }, [rankedRows, priceWeight]);
 
   const visibleRankedRows = useMemo(() => {
     const withRank = sortedRankedRows.map((row, idx) => ({ row, rank: idx + 1 }));
@@ -878,18 +923,87 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                {/* 1. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
+                {/* 1. Report-style comparison graphs first so accuracy vs. price is visible at a glance */}
+                <section className="pa-section" aria-label="Comparison graphs">
+                  {checkedRows.length === 0 ? (
+                    <div className="rp-card pa-empty">
+                      Select at least one model in the comparison table below to view graphs.
+                    </div>
+                  ) : (
+                    <div className="pa-report-charts">
+                      {/* Left: Score vs. price (ParseJudge log-x scatter style) */}
+                      <div className="rp-card pa-chart-card">
+                        <div className="pa-card-head">
+                          <div>
+                            <div className="rp-chart-t">Accuracy vs. price</div>
+                            <div className="pa-card-sub">
+                              Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
+                              else published list price)
+                            </div>
+                          </div>
+                        </div>
+                        {activePageCount === 0 ? (
+                          <div className="pa-chart-empty">
+                            No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
+                          </div>
+                        ) : pricedChecked.length === 0 ? (
+                          <div className="pa-chart-empty">
+                            None of the currently checked models have a published or measured per-1,000-page price. Check another
+                            model below to plot Accuracy vs. price.
+                          </div>
+                        ) : (
+                          <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
+                        )}
+                        {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
+                          <div className="pa-chart-footnote">
+                            Omitted (no published per-page price):{" "}
+                            {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}.
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Right: Score by document type (real saved metric; latency not recorded offline) */}
+                      <div className="rp-card pa-chart-card">
+                        <div className="pa-card-head">
+                          <div>
+                            <div className="rp-chart-t">Accuracy by document type</div>
+                            <div className="pa-card-sub">
+                              Mean 1-10 score across all 6 ParseArena categories
+                              {industryFilter !== "all"
+                                ? ` · ${summary.industries.find((i) => i.id === industryFilter)?.label}`
+                                : ""}
+                            </div>
+                          </div>
+                        </div>
+                        <DocTypeChart
+                          series={docTypeSeries}
+                          checkedRows={checkedRows}
+                          activeSubset={subsetFilter}
+                          onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
+                        />
+                        <div className="pa-chart-footnote">
+                          Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
+                          of Accuracy vs. latency.
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* 2. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
                 <section className="pa-section" aria-labelledby="pa-rankings-h">
                   <div className="pa-sec-head">
                     <div>
                       <h2 id="pa-rankings-h" className="pa-sec-title">
                         {isFiltered
-                          ? `${activeSliceLabel} rankings`
+                          ? `${activeSliceLabel} comparison`
                           : sortBy === "price"
-                            ? "Rankings by price per 1,000 pages"
-                            : "Rankings by blind accuracy"}
+                            ? "Provider comparison (lowest price first)"
+                            : sortBy === "weighted"
+                              ? `Provider comparison (${100 - priceWeight}% accuracy / ${priceWeight}% price)`
+                              : "Provider comparison"}
                         <span className="pa-title-count">{activePageCount.toLocaleString("en-US")} pages</span>
-                        {(isFiltered || category !== "all" || sortBy !== "score") && (
+                        {(isFiltered || category !== "all" || priceWeight !== 0) && (
                           <button
                             type="button"
                             className="pa-link-btn pa-reset-inline"
@@ -897,7 +1011,7 @@ export const ParseArena = () => {
                               setIndustryFilter("all");
                               setSubsetFilter("all");
                               setCategory("all");
-                              setSortBy("score");
+                              setPriceWeight(0);
                             }}
                           >
                             Reset
@@ -905,8 +1019,8 @@ export const ParseArena = () => {
                         )}
                       </h2>
                       <p className="pa-sec-sub">
-                        Ordered by blind judge accuracy (1-10) by default, not price. Compare price per 1,000 pages alongside
-                        score, or click Accuracy or Price to re-sort. Check models to compare them across the charts below.
+                        Ordered by blind judge accuracy (1-10) by default. Click Accuracy or Price to re-sort, or adjust the
+                        weight slider below. Check models to compare them in the charts above.
                       </p>
                     </div>
                     <div className="pa-table-controls">
@@ -979,6 +1093,51 @@ export const ParseArena = () => {
                     </div>
                   </div>
 
+                  <div className="pa-weight-bar">
+                    <span className="pa-weight-label">Ranking weight</span>
+                    <div className="pa-weight-slider-wrap">
+                      <span className="pa-weight-end">Accuracy</span>
+                      <input
+                        type="range"
+                        className="pa-weight-range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={priceWeight}
+                        onChange={(e) => setPriceWeight(Number(e.target.value))}
+                        aria-label="Price weight percentage"
+                      />
+                      <span className="pa-weight-end">Price</span>
+                    </div>
+                    <span className="pa-weight-readout">
+                      {100 - priceWeight}% Accuracy · {priceWeight}% Price
+                    </span>
+                    <div className="pa-weight-presets">
+                      {(
+                        [
+                          [0, "Accuracy only"],
+                          [50, "Balanced (50/50)"],
+                          [100, "Lowest price"],
+                        ] as const
+                      ).map(([w, lbl]) => (
+                        <button
+                          key={w}
+                          type="button"
+                          className={`pa-chip-btn${priceWeight === w ? " is-active" : ""}`}
+                          onClick={() => setPriceWeight(w)}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                    {priceWeight > 0 && priceWeight < 100 && (
+                      <div className="pa-weight-note">
+                        Blends normalized accuracy (0-1) and log-scaled price per 1,000 pages (0-1) across priced providers.
+                        Unlisted prices appear last. Set to 0% for pure blind accuracy.
+                      </div>
+                    )}
+                  </div>
+
                   {activePageCount === 0 ? (
                     <div className="rp-card pa-empty">
                       No pages match this Industry × Document type combination. Try resetting one of the filters above.
@@ -998,8 +1157,8 @@ export const ParseArena = () => {
                                 type="button"
                                 className={`pa-col-sort${sortBy === "score" && subsetFilter === "all" ? " is-active" : ""}`}
                                 onClick={() => {
-                                  if (sortBy !== "score") {
-                                    setSortBy("score");
+                                  if (priceWeight !== 0) {
+                                    setPriceWeight(0);
                                   } else {
                                     setSubsetFilter("all");
                                   }
@@ -1009,11 +1168,11 @@ export const ParseArena = () => {
                                 {sortBy === "score" ? " ↓" : ""}
                               </button>
                             </th>
-                            <th className={`num pa-price-col${sortBy === "price" ? " is-active-col" : ""}`}>
+                            <th className={`pa-price-col${sortBy === "price" ? " is-active-col" : ""}`}>
                               <button
                                 type="button"
                                 className="pa-col-sort pa-col-strong"
-                                onClick={() => setSortBy(sortBy === "price" ? "score" : "price")}
+                                onClick={() => setPriceWeight(priceWeight === 100 ? 0 : 100)}
                                 title="Sort by price per 1,000 pages (lowest first)"
                               >
                                 Price / 1,000 pages{sortBy === "price" ? " ↑" : ""}
@@ -1025,7 +1184,7 @@ export const ParseArena = () => {
                                   type="button"
                                   className={`pa-col-sort${subsetFilter === sub.id ? " is-active" : ""}`}
                                   onClick={() => {
-                                    setSortBy("score");
+                                    setPriceWeight(0);
                                     setSubsetFilter(subsetFilter === sub.id ? "all" : sub.id);
                                   }}
                                 >
@@ -1054,7 +1213,7 @@ export const ParseArena = () => {
                               return (
                                 <tr key={m.id} className={checked ? "is-checked" : undefined}>
                                   <td>
-                                    <label className="pa-check-wrap" title={`Include ${m.label} in graphs below`}>
+                                    <label className="pa-check-wrap" title={`Include ${m.label} in graphs above`}>
                                       <input
                                         type="checkbox"
                                         checked={checked}
@@ -1108,13 +1267,23 @@ export const ParseArena = () => {
                                       </div>
                                     </div>
                                   </td>
-                                  <td className={`num pa-price-cell${sortBy === "price" ? " is-active-col" : ""}`}>
+                                  <td className={`pa-price-cell${sortBy === "price" ? " is-active-col" : ""}`}>
                                     {m.listPricePer1k !== null ? (
-                                      <div className="pa-price-stack">
-                                        <span className="pa-price-val">{fmtPrice(m.listPricePer1k)}</span>
-                                        <span className="pa-price-unit">
-                                          / 1k{m.priceSource === "measured" ? " · measured" : " · list"}
-                                        </span>
+                                      <div className="pa-price-bar-wrap">
+                                        <div className="pa-price-main">
+                                          <span className={`pa-price-pill is-${priceTier(m.listPricePer1k)}`}>
+                                            {fmtPrice(m.listPricePer1k)}
+                                          </span>
+                                          <span className="pa-price-unit">
+                                            / 1k · {m.priceSource === "measured" ? "measured" : "list"}
+                                          </span>
+                                        </div>
+                                        <div className="pa-bar-track">
+                                          <div
+                                            className={`pa-bar-fill is-price-${priceTier(m.listPricePer1k)}`}
+                                            style={{ width: `${priceBarPct(m.listPricePer1k, maxListPrice)}%` }}
+                                          />
+                                        </div>
                                       </div>
                                     ) : (
                                       <span className="pa-price-empty">Unlisted</span>
@@ -1147,73 +1316,6 @@ export const ParseArena = () => {
                       Request to add it →
                     </a>
                   </div>
-                </section>
-
-                {/* 2. Report-style comparison graphs (Score vs. price + Score by document type) */}
-                <section className="pa-section" aria-label="Comparison graphs">
-                  {checkedRows.length === 0 ? (
-                    <div className="rp-card pa-empty">
-                      Select at least one model in the rankings table above to view comparison graphs.
-                    </div>
-                  ) : (
-                    <div className="pa-report-charts">
-                      {/* Left: Score vs. price (ParseJudge log-x scatter style) */}
-                      <div className="rp-card pa-chart-card">
-                        <div className="pa-card-head">
-                          <div>
-                            <div className="rp-chart-t">Score vs. price</div>
-                            <div className="pa-card-sub">
-                              Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
-                              else published list price)
-                            </div>
-                          </div>
-                        </div>
-                        {activePageCount === 0 ? (
-                          <div className="pa-chart-empty">
-                            No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
-                          </div>
-                        ) : pricedChecked.length === 0 ? (
-                          <div className="pa-chart-empty">
-                            None of the currently checked models have a published or measured per-1,000-page price. Check another
-                            model above to plot Score vs. price.
-                          </div>
-                        ) : (
-                          <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
-                        )}
-                        {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
-                          <div className="pa-chart-footnote">
-                            Omitted (no published per-page price):{" "}
-                            {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}.
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Right: Score by document type (real saved metric; latency not recorded offline) */}
-                      <div className="rp-card pa-chart-card">
-                        <div className="pa-card-head">
-                          <div>
-                            <div className="rp-chart-t">Score by document type</div>
-                            <div className="pa-card-sub">
-                              Mean 1–10 score across all 6 ParseArena categories
-                              {industryFilter !== "all"
-                                ? ` · ${summary.industries.find((i) => i.id === industryFilter)?.label}`
-                                : ""}
-                            </div>
-                          </div>
-                        </div>
-                        <DocTypeChart
-                          series={docTypeSeries}
-                          checkedRows={checkedRows}
-                          activeSubset={subsetFilter}
-                          onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
-                        />
-                        <div className="pa-chart-footnote">
-                          Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
-                          of Score vs. latency.
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </section>
 
                 {/* 3. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
