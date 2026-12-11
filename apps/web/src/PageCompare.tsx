@@ -40,7 +40,7 @@ interface PageSort {
 }
 
 const FLAG_GAP = 3;
-const BLOCKS = "p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre,.math-block";
+const BLOCKS = "p,li,td,th,h1,h2,h3,h4,h5,h6,blockquote,pre,.math-block,.plain-line";
 const RANK: Record<Severity, number> = { high: 0, figure_error: 1, medium: 2, low: 3, not_error: 4 };
 
 const isFlagged = (page: PageStat) => page.failed || page.gap >= FLAG_GAP || page.high > 0;
@@ -226,26 +226,41 @@ const linkBlocks = (root: HTMLElement, target: EventTarget | null) => {
 
 const FlaggedOutput = ({
   markdown,
+  plainText = false,
   flags,
   column,
   onFound,
 }: {
   readonly markdown: string;
+  readonly plainText?: boolean;
   readonly column: number;
   readonly flags: ReadonlyArray<JudgedError>;
   readonly onFound: (marks: Array<Array<HTMLElement>>) => void;
 }) => {
-  const html = useMemo(() => DOMPurify.sanitize(parseMarkdown(markdown)), [markdown]);
+  const html = useMemo(() => (plainText ? "" : DOMPurify.sanitize(parseMarkdown(markdown))), [markdown, plainText]);
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (ref.current === null) return;
+    if (plainText) {
+      ref.current.replaceChildren();
+      const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+      for (const line of lines) {
+        const el = document.createElement("div");
+        el.className = line.length === 0 ? "plain-line plain-line-blank" : "plain-line";
+        el.textContent = line;
+        ref.current.append(el);
+      }
+      tagBlocks(ref.current, column);
+      onFound(markQuotes(ref.current, flags));
+      return;
+    }
     ref.current.innerHTML = html;
     wrapTables(ref.current);
     wrapRawMath(ref.current);
     tagBlocks(ref.current, column);
     onFound(markQuotes(ref.current, flags));
     void renderMath(ref.current);
-  }, [html, flags, column, onFound]);
+  }, [html, markdown, plainText, flags, column, onFound]);
   return <div ref={ref} className="markdown flagged-output" />;
 };
 
@@ -464,7 +479,13 @@ const Column = ({
       </div>
       {parse.status === "succeeded" && parse.markdown !== null && (
         <div className="pc-col-body">
-          <FlaggedOutput markdown={parse.markdown} flags={flags} column={column} onFound={setFound} />
+          <FlaggedOutput
+            markdown={parse.markdown}
+            plainText={parse.plainText === true}
+            flags={flags}
+            column={column}
+            onFound={setFound}
+          />
         </div>
       )}
     </article>
