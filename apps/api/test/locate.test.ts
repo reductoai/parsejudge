@@ -63,9 +63,26 @@ describe("checkQuotes", () => {
     expect(checkQuotes(visibleText("Mail a@b.co I now"), [{ text: "a@b.co I now", occurrence: 1 }])).toHaveLength(1);
     expect(checkQuotes(visibleText("4\\. Dismissed"), [{ text: "4. Dismissed", occurrence: 1 }])).toEqual([]);
   });
+  it("allows Markdown and HTML punctuation in plain-text mode while still rejecting line breaks", () => {
+    const plain = visibleText("#1234 | 2026-12-11\n*code_a* <tag> `id`", true);
+    expect(checkQuotes(plain, [{ text: "#1234 | 2026-12-11", occurrence: 1 }], true)).toEqual([]);
+    expect(checkQuotes(plain, [{ text: "*code_a* <tag> `id`", occurrence: 1 }], true)).toEqual([]);
+    expect(checkQuotes(plain, [{ text: "#1234 | 2026-12-11\n*code_a*", occurrence: 1 }], true)[0]).toContain("line break");
+  });
 });
 
 describe("locate", () => {
+  it("locates special-character values in plain-text mode", async () => {
+    const plainOutput = "Order #1234 | 2026-12-11\n- Item_A";
+    const completions = stubFetch(() => reply([{ error: 1, quotes: [{ text: "#1234 | 2026-12-11", occurrence: 1 }] }]));
+    expect(await Effect.runPromise(locate(env, plainOutput, FLAGS, {}, { plainText: true }).pipe(withFetch))).toEqual([
+      [{ text: "#1234 | 2026-12-11", occurrence: 1 }],
+    ]);
+    const body = completions()[0]?.[1]?.body as Uint8Array;
+    const system = JSON.parse(new TextDecoder().decode(body)).messages[0].content as string;
+    expect(system).toContain("plain-text");
+  });
+
   it("sends problems back to the model until the excerpt matches one place", async () => {
     const replies = [
       reply([{ error: 1, quotes: [{ text: "Throughput", occurrence: 5 }] }]),

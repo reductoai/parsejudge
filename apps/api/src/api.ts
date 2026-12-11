@@ -35,6 +35,7 @@ const PresetInfo = Schema.Struct({
   maxListPriceUsdPerPage: Schema.optional(Schema.Number),
   hosted: Schema.Boolean,
   default: Schema.Boolean,
+  plainText: Schema.optional(Schema.Boolean),
 });
 
 const CreateRun = Schema.Struct({
@@ -203,6 +204,7 @@ const PageDetail = Schema.Struct({
       latencyMs: Schema.NullOr(Schema.Number),
       queueMs: Schema.NullOr(Schema.Number),
       markdown: Schema.NullOr(Schema.String),
+      plainText: Schema.optional(Schema.Boolean),
       error: Schema.NullOr(Schema.String),
       warning: Schema.NullOr(Schema.String),
       score: Schema.NullOr(Schema.Number),
@@ -589,6 +591,7 @@ const PresetsLive = HttpApiBuilder.group(Api, "presets", (handlers) =>
         ...(preset.maxListPriceUsdPerPage === undefined ? {} : { maxListPriceUsdPerPage: preset.maxListPriceUsdPerPage }),
         hosted: preset.hosted,
         default: DEFAULT_PRESET_IDS.includes(preset.id),
+        ...(preset.plainText ? { plainText: true } : {}),
       })),
     ),
   ),
@@ -1130,6 +1133,7 @@ const RunsLive = HttpApiBuilder.group(Api, "runs", (handlers) =>
                 latencyMs: row.latency_ms,
                 queueMs: row.queue_ms,
                 markdown,
+                ...(findPreset(row.preset_id)?.plainText ? { plainText: true } : {}),
                 error: row.error,
                 warning: row.warning,
                 score: row.score,
