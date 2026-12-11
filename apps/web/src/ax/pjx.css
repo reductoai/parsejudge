@@ -3579,10 +3579,23 @@
   }
 }
 
+.pjx .h2h-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
 .pjx .h2h {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 13px;
+}
+.pjx .h2h th:first-child,
+.pjx .h2h td:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  z-index: 1;
 }
 .pjx .h2h th {
   font-size: 11px;
@@ -5853,10 +5866,6 @@
   .pjx .lb .trow.rt-sub .rt-share-pill {
     font-size: 10.5px;
     padding: 1px 5px;
-  }
-
-  .pjx .h2h-scroll {
-    overflow-x: auto;
   }
 
   .pjx .rp-sec-h {
