@@ -232,6 +232,7 @@ export const ParseArena = () => {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [industryFilter, setIndustryFilter] = useState<string>("all");
   const [subsetFilter, setSubsetFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"score" | "price">("score");
   const [modelQuery, setModelQuery] = useState<string>("");
 
   // Checkbox selection for detailed report graphs, H2H, and disagreement (top 5 preselected)
@@ -244,6 +245,7 @@ export const ParseArena = () => {
   // Where providers disagree controls
   const [gapThreshold, setGapThreshold] = useState<GapThreshold>(2);
   const [disagreeView, setDisagreeView] = useState<DisagreeView>("categories");
+  const [showDisagreeHelp, setShowDisagreeHelp] = useState<boolean>(false);
 
   // Output inspector (below overview charts)
   const [inspectSubset, setInspectSubset] = useState<string>("all");
@@ -443,8 +445,20 @@ export const ParseArena = () => {
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
   const normalizedQuery = modelQuery.trim().toLowerCase();
+  const sortedRankedRows = useMemo(() => {
+    if (sortBy !== "price") return rankedRows;
+    return [...rankedRows].sort((a, b) => {
+      const pa = a.model.listPricePer1k;
+      const pb = b.model.listPricePer1k;
+      if (pa === null && pb === null) return b.sliceMean - a.sliceMean;
+      if (pa === null) return 1;
+      if (pb === null) return -1;
+      return pa - pb || b.sliceMean - a.sliceMean;
+    });
+  }, [rankedRows, sortBy]);
+
   const visibleRankedRows = useMemo(() => {
-    const withRank = rankedRows.map((row, idx) => ({ row, rank: idx + 1 }));
+    const withRank = sortedRankedRows.map((row, idx) => ({ row, rank: idx + 1 }));
     if (!normalizedQuery) return withRank;
     return withRank.filter(({ row }) => {
       const m = row.model;
@@ -455,7 +469,7 @@ export const ParseArena = () => {
         m.category.toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [rankedRows, normalizedQuery]);
+  }, [sortedRankedRows, normalizedQuery]);
 
   // Checked rows (respecting current ranking order + category filter)
   const checkedRows = useMemo(() => rankedRows.filter((r) => selectedSet.has(r.model.id)), [rankedRows, selectedSet]);
@@ -864,95 +878,18 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                {/* 0. Live instant-takeaway summary cards (update dynamically with active filters) */}
-                {activePageCount > 0 &&
-                  rankedRows.length > 0 &&
-                  (() => {
-                    const topOverall = rankedRows[0];
-                    const tableBest = [...rankedRows]
-                      .filter((r) => r.subsetMeans.table !== null && r.subsetMeans.table !== undefined)
-                      .sort((a, b) => (b.subsetMeans.table ?? -1) - (a.subsetMeans.table ?? -1))[0];
-                    const bestValue = [...rankedRows]
-                      .filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0)
-                      .sort((a, b) => {
-                        const pa = a.model.listPricePer1k ?? 99;
-                        const pb = b.model.listPricePer1k ?? 99;
-                        const va = a.sliceMean - Math.log10(pa + 0.5) * 0.65;
-                        const vb = b.sliceMean - Math.log10(pb + 0.5) * 0.65;
-                        return vb - va;
-                      })[0];
-                    return (
-                      <section className="pa-takeaways" aria-label="Quick takeaways for current filter">
-                        {topOverall && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => jumpToInspectModel(topOverall.model.id)}
-                          >
-                            <span className="pa-tk-label">{isFiltered ? `Top in ${activeSliceLabel}` : "Top Overall"}</span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={topOverall.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(topOverall.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(topOverall.sliceMean)}`}>
-                                {topOverall.sliceMean.toFixed(2)}
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              Highest blind score across {activePageCount.toLocaleString("en-US")} pages · Click to inspect
-                            </span>
-                          </button>
-                        )}
-                        {tableBest && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => setSubsetFilter(subsetFilter === "table" ? "all" : "table")}
-                          >
-                            <span className="pa-tk-label">Best for Tables</span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={tableBest.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(tableBest.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(tableBest.subsetMeans.table ?? 0)}`}>
-                                {(tableBest.subsetMeans.table ?? 0).toFixed(2)}
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              Top table extraction score · Click to{" "}
-                              {subsetFilter === "table" ? "show all types" : "filter to Tables"}
-                            </span>
-                          </button>
-                        )}
-                        {bestValue && (
-                          <button
-                            type="button"
-                            className="pa-takeaway-card"
-                            onClick={() => jumpToInspectModel(bestValue.model.id)}
-                          >
-                            <span className="pa-tk-label">Best Value</span>
-                            <div className="pa-tk-main">
-                              <ProviderMark provider={bestValue.model.provider} size={20} />
-                              <span className="pa-tk-name">{shortModelLabel(bestValue.model)}</span>
-                              <span className={`pa-score-pill is-${scoreTier(bestValue.sliceMean)}`}>
-                                {bestValue.sliceMean.toFixed(2)}
-                              </span>
-                            </div>
-                            <span className="pa-tk-sub">
-                              {fmtPrice(bestValue.model.listPricePer1k)} per 1k pages · Strongest score per dollar
-                            </span>
-                          </button>
-                        )}
-                      </section>
-                    );
-                  })()}
-
                 {/* 1. Leaderboard with ParseBench-style model toggle & clickable document-type columns */}
                 <section className="pa-section" aria-labelledby="pa-rankings-h">
                   <div className="pa-sec-head">
                     <div>
                       <h2 id="pa-rankings-h" className="pa-sec-title">
-                        {isFiltered ? `${activeSliceLabel} rankings` : "Overall rankings"}
+                        {isFiltered
+                          ? `${activeSliceLabel} rankings`
+                          : sortBy === "price"
+                            ? "Rankings by price per 1,000 pages"
+                            : "Rankings by blind accuracy"}
                         <span className="pa-title-count">{activePageCount.toLocaleString("en-US")} pages</span>
-                        {(isFiltered || category !== "all") && (
+                        {(isFiltered || category !== "all" || sortBy !== "score") && (
                           <button
                             type="button"
                             className="pa-link-btn pa-reset-inline"
@@ -960,6 +897,7 @@ export const ParseArena = () => {
                               setIndustryFilter("all");
                               setSubsetFilter("all");
                               setCategory("all");
+                              setSortBy("score");
                             }}
                           >
                             Reset
@@ -967,7 +905,8 @@ export const ParseArena = () => {
                         )}
                       </h2>
                       <p className="pa-sec-sub">
-                        Click any industry, document type, or column header to re-rank. Check models to update charts below.
+                        Ordered by blind judge accuracy (1-10) by default, not price. Compare price per 1,000 pages alongside
+                        score, or click Accuracy or Price to re-sort. Check models to compare them across the charts below.
                       </p>
                     </div>
                     <div className="pa-table-controls">
@@ -995,7 +934,7 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           className="pa-chip-btn"
-                          onClick={() => setSelectedIds(rankedRows.slice(0, 5).map((r) => r.model.id))}
+                          onClick={() => setSelectedIds(sortedRankedRows.slice(0, 5).map((r) => r.model.id))}
                         >
                           Top 5
                         </button>
@@ -1005,7 +944,7 @@ export const ParseArena = () => {
                             className="pa-chip-btn"
                             onClick={() =>
                               setSelectedIds(
-                                rankedRows
+                                sortedRankedRows
                                   .filter((r) => r.model.category === "Parser")
                                   .slice(0, 5)
                                   .map((r) => r.model.id),
@@ -1018,9 +957,9 @@ export const ParseArena = () => {
                         <button
                           type="button"
                           className="pa-chip-btn"
-                          onClick={() => setSelectedIds(rankedRows.map((r) => r.model.id))}
+                          onClick={() => setSelectedIds(sortedRankedRows.map((r) => r.model.id))}
                         >
-                          All ({rankedRows.length})
+                          All ({sortedRankedRows.length})
                         </button>
                       </div>
                       {(filteredSamples[0] ?? samples[0]) && (
@@ -1057,19 +996,38 @@ export const ParseArena = () => {
                             <th style={{ width: 175 }}>
                               <button
                                 type="button"
-                                className={`pa-col-sort${subsetFilter === "all" ? " is-active" : ""}`}
-                                onClick={() => setSubsetFilter("all")}
+                                className={`pa-col-sort${sortBy === "score" && subsetFilter === "all" ? " is-active" : ""}`}
+                                onClick={() => {
+                                  if (sortBy !== "score") {
+                                    setSortBy("score");
+                                  } else {
+                                    setSubsetFilter("all");
+                                  }
+                                }}
                               >
-                                {subsetFilter === "all" ? "Score ↓" : "Selected ↓"}
+                                {subsetFilter === "all" ? "Accuracy" : "Selected"}
+                                {sortBy === "score" ? " ↓" : ""}
                               </button>
                             </th>
-                            <th className="num">$ / 1,000 pages</th>
+                            <th className={`num pa-price-col${sortBy === "price" ? " is-active-col" : ""}`}>
+                              <button
+                                type="button"
+                                className="pa-col-sort pa-col-strong"
+                                onClick={() => setSortBy(sortBy === "price" ? "score" : "price")}
+                                title="Sort by price per 1,000 pages (lowest first)"
+                              >
+                                Price / 1,000 pages{sortBy === "price" ? " ↑" : ""}
+                              </button>
+                            </th>
                             {summary.subsets.map((sub) => (
                               <th key={sub.id} className={`num${subsetFilter === sub.id ? " is-active-col" : ""}`}>
                                 <button
                                   type="button"
                                   className={`pa-col-sort${subsetFilter === sub.id ? " is-active" : ""}`}
-                                  onClick={() => setSubsetFilter(subsetFilter === sub.id ? "all" : sub.id)}
+                                  onClick={() => {
+                                    setSortBy("score");
+                                    setSubsetFilter(subsetFilter === sub.id ? "all" : sub.id);
+                                  }}
                                 >
                                   {shortSubsetLabel(sub)}
                                   {subsetFilter === sub.id ? " ↓" : ""}
@@ -1150,7 +1108,18 @@ export const ParseArena = () => {
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="num">{fmtPrice(m.listPricePer1k)}</td>
+                                  <td className={`num pa-price-cell${sortBy === "price" ? " is-active-col" : ""}`}>
+                                    {m.listPricePer1k !== null ? (
+                                      <div className="pa-price-stack">
+                                        <span className="pa-price-val">{fmtPrice(m.listPricePer1k)}</span>
+                                        <span className="pa-price-unit">
+                                          / 1k{m.priceSource === "measured" ? " · measured" : " · list"}
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <span className="pa-price-empty">Unlisted</span>
+                                    )}
+                                  </td>
                                   {summary.subsets.map((sub) => {
                                     const v = row.subsetMeans[sub.id];
                                     return (
@@ -1377,11 +1346,29 @@ export const ParseArena = () => {
                 <section className="pa-section rp-card dg-card pa-report-card" aria-labelledby="pa-dg-h">
                   <div className="rp-sec-h pa-dg-head">
                     <div>
-                      <h2 id="pa-dg-h">Where providers disagree</h2>
+                      <div className="pa-dg-title-row">
+                        <h2 id="pa-dg-h">Where providers disagree</h2>
+                        <button
+                          type="button"
+                          className={`pa-dg-help-btn${showDisagreeHelp ? " is-active" : ""}`}
+                          aria-expanded={showDisagreeHelp}
+                          onClick={() => setShowDisagreeHelp((v) => !v)}
+                        >
+                          How scoring works
+                        </button>
+                      </div>
                       <p className="pa-dg-explain">
-                        Shows which document types and specific pages create the biggest quality gaps between your selected
-                        parsers. Click any category to filter the rankings, or open a sample page to inspect outputs side by side.
+                        Shows which document types and sample pages have the widest score gaps between the providers you checked
+                        above. Click a document type to filter rankings, or open any sample page to compare outputs side by side.
                       </p>
+                      {showDisagreeHelp && (
+                        <div className="pa-dg-help-box" role="note">
+                          Each page is scored from 0 to 10 by a blind judge that never sees provider names. A page&rsquo;s{" "}
+                          <strong>score gap</strong> is the highest score minus the lowest score among your checked providers (for
+                          example, 9.5 vs 6.0 is a 3.5-point gap). Use the checkboxes in the rankings table above to pick which
+                          providers are compared across all charts.
+                        </div>
+                      )}
                     </div>
                     <div className="pa-dg-controls">
                       <div className="pa-seg" role="tablist" aria-label="Minimum score gap">
@@ -1464,7 +1451,7 @@ export const ParseArena = () => {
                                 </div>
                                 <div>
                                   <span className="pa-dg-big">{c.meanGap.toFixed(2)}</span>
-                                  <span className="pa-dg-lbl">avg spread (pts)</span>
+                                  <span className="pa-dg-lbl">avg gap (high - low)</span>
                                 </div>
                               </div>
                               <div className="pa-bar-track">
@@ -1905,13 +1892,13 @@ const DisagreeLineChart = ({
             textAnchor="middle"
             transform={`rotate(-90 12 ${m.t + plotH / 2})`}
           >
-            Score
+            Judge score (0-10)
           </text>
           <text className="pa-ax-txt" x={m.l - 8} y={H - m.b + 24} textAnchor="end">
             Gap
           </text>
           <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-            Score gap, widest first (click any column to inspect page side by side)
+            Widest score gaps first (highest minus lowest checked provider). Click any column to inspect side by side.
           </text>
 
           {/* Colored model curves */}
