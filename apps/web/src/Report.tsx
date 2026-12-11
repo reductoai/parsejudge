@@ -26,7 +26,7 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortKey; readonly label: string; re
   { key: "provider", label: "Provider" },
   { key: "mean", label: "Mean score" },
   { key: "high", label: "High severity", num: true },
-  { key: "price", label: "$ / 1k pages", num: true },
+  { key: "price", label: "$ / 1,000 pages", num: true },
   { key: "latency", label: "p50 · p95", num: true },
   { key: "failed", label: "Failed", num: true },
 ];
@@ -339,7 +339,10 @@ export const Report = ({
                         : `${pct(p.highSeverityInterval.low)}–${pct(p.highSeverityInterval.high)}`}
                     </div>
                   </div>
-                  <div className="num">{perK(costPerPage(p, preset))}</div>
+                  <div className="num rp-price">
+                    <span className="rp-price-val">{perK(costPerPage(p, preset))}</span>
+                    <div className="rp-stat">/ 1k pages</div>
+                  </div>
                   <div className="num soft">
                     {secs(p.latencyMsP50)} · {secs(p.latencyMsP95)} s
                   </div>
@@ -383,7 +386,11 @@ export const Report = ({
                           : `${pct(t.highSeverityInterval.low)}–${pct(t.highSeverityInterval.high)}`}
                       </div>
                     </div>
-                    <div className="num">{t.observedCostUsdPerPage === null ? "–" : perK(t.observedCostUsdPerPage)}</div>
+                    <div className="num rp-price">
+                      <span className="rp-price-val">
+                        {t.observedCostUsdPerPage === null ? "–" : perK(t.observedCostUsdPerPage)}
+                      </span>
+                    </div>
                     <div className="num soft">
                       {t.latencyMsP50 === null && t.latencyMsP95 === null
                         ? "–"
@@ -435,6 +442,10 @@ export const Report = ({
           <div className="mode-seg lg" id="dgSeg" role="tablist" aria-label="Score gap" />
           <div className="mode-seg lg" id="dgView" role="tablist" aria-label="Chart view" />
         </div>
+        <p className="dg-explain">
+          Each page is scored 0 to 10 by the blind judge. A page&rsquo;s gap is the highest score minus the lowest score across
+          providers. Click any bar or point to inspect that page side by side.
+        </p>
         {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the chart takes arrow keys and Enter, as in the design. */}
         <div className="dg-wrap" id="dgWrap" tabIndex={0} title="Score range per page" />
         <div className="dg-foot">

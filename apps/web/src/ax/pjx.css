@@ -3354,6 +3354,12 @@
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
+.pjx .lb .rp-price-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
 .pjx .lb .rp-stat {
   margin-top: 4px;
   font-size: 11px;
@@ -3650,6 +3656,12 @@
 
 .pjx .dg-card {
   padding-bottom: 12px;
+}
+.pjx .dg-explain {
+  margin: -4px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 .pjx .dg-legend {
   display: flex;
