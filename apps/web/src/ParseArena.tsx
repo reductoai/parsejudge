@@ -1083,7 +1083,8 @@ export const ParseArena = () => {
                           onClick={() => {
                             const first = filteredSamples[0] ?? samples[0];
                             if (!first) return;
-                            openViewer(first.id, checkedRows[0]?.model.id, checkedRows[1]?.model.id);
+                            const sortedChecked = sortedRankedRows.filter((r) => selectedSet.has(r.model.id));
+                            openViewer(first.id, sortedChecked[0]?.model.id, sortedChecked[1]?.model.id);
                           }}
                         >
                           <span className="btn-label">Inspect all pages</span>
