@@ -923,69 +923,41 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                {/* 1. Report-style comparison graphs first so accuracy vs. price is visible at a glance */}
-                <section className="pa-section" aria-label="Comparison graphs">
+                {/* 1. Accuracy vs. price scatter chart first so the accuracy-cost trade-off is visible at a glance */}
+                <section className="pa-section" aria-label="Accuracy vs. price">
                   {checkedRows.length === 0 ? (
                     <div className="rp-card pa-empty">
-                      Select at least one model in the comparison table below to view graphs.
+                      Select at least one model in the comparison table below to plot Accuracy vs. price.
                     </div>
                   ) : (
-                    <div className="pa-report-charts">
-                      {/* Left: Score vs. price (ParseJudge log-x scatter style) */}
-                      <div className="rp-card pa-chart-card">
-                        <div className="pa-card-head">
-                          <div>
-                            <div className="rp-chart-t">Accuracy vs. price</div>
-                            <div className="pa-card-sub">
-                              Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
-                              else published list price)
-                            </div>
+                    <div className="rp-card pa-chart-card">
+                      <div className="pa-card-head">
+                        <div>
+                          <div className="rp-chart-t">Accuracy vs. price</div>
+                          <div className="pa-card-sub">
+                            Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
+                            else published list price)
                           </div>
                         </div>
-                        {activePageCount === 0 ? (
-                          <div className="pa-chart-empty">
-                            No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
-                          </div>
-                        ) : pricedChecked.length === 0 ? (
-                          <div className="pa-chart-empty">
-                            None of the currently checked models have a published or measured per-1,000-page price. Check another
-                            model below to plot Accuracy vs. price.
-                          </div>
-                        ) : (
-                          <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
-                        )}
-                        {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
-                          <div className="pa-chart-footnote">
-                            Omitted (no published per-page price):{" "}
-                            {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}.
-                          </div>
-                        )}
                       </div>
-
-                      {/* Right: Score by document type (real saved metric; latency not recorded offline) */}
-                      <div className="rp-card pa-chart-card">
-                        <div className="pa-card-head">
-                          <div>
-                            <div className="rp-chart-t">Accuracy by document type</div>
-                            <div className="pa-card-sub">
-                              Mean 1-10 score across all 6 ParseArena categories
-                              {industryFilter !== "all"
-                                ? ` · ${summary.industries.find((i) => i.id === industryFilter)?.label}`
-                                : ""}
-                            </div>
-                          </div>
+                      {activePageCount === 0 ? (
+                        <div className="pa-chart-empty">
+                          No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
                         </div>
-                        <DocTypeChart
-                          series={docTypeSeries}
-                          checkedRows={checkedRows}
-                          activeSubset={subsetFilter}
-                          onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
-                        />
+                      ) : pricedChecked.length === 0 ? (
+                        <div className="pa-chart-empty">
+                          None of the currently checked models have a published or measured per-1,000-page price. Check another
+                          model below to plot Accuracy vs. price.
+                        </div>
+                      ) : (
+                        <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
+                      )}
+                      {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
                         <div className="pa-chart-footnote">
-                          Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
-                          of Accuracy vs. latency.
+                          Omitted (no published per-page price): {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}
+                          .
                         </div>
-                      </div>
+                      )}
                     </div>
                   )}
                 </section>
@@ -1020,7 +992,7 @@ export const ParseArena = () => {
                       </h2>
                       <p className="pa-sec-sub">
                         Ordered by blind judge accuracy (1-10) by default. Click Accuracy or Price to re-sort, or adjust the
-                        weight slider below. Check models to compare them in the charts above.
+                        weight slider below. Check models to compare them in the charts.
                       </p>
                     </div>
                     <div className="pa-table-controls">
@@ -1319,7 +1291,40 @@ export const ParseArena = () => {
                   </div>
                 </section>
 
-                {/* 3. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
+                {/* 3. Accuracy by document type below the comparison table */}
+                <section className="pa-section" aria-label="Accuracy by document type">
+                  {checkedRows.length === 0 ? (
+                    <div className="rp-card pa-empty">
+                      Select at least one model in the comparison table above to view accuracy by document type.
+                    </div>
+                  ) : (
+                    <div className="rp-card pa-chart-card">
+                      <div className="pa-card-head">
+                        <div>
+                          <div className="rp-chart-t">Accuracy by document type</div>
+                          <div className="pa-card-sub">
+                            Mean 1-10 score across all 6 ParseArena categories
+                            {industryFilter !== "all"
+                              ? ` · ${summary.industries.find((i) => i.id === industryFilter)?.label}`
+                              : ""}
+                          </div>
+                        </div>
+                      </div>
+                      <DocTypeChart
+                        series={docTypeSeries}
+                        checkedRows={checkedRows}
+                        activeSubset={subsetFilter}
+                        onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
+                      />
+                      <div className="pa-chart-footnote">
+                        Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
+                        of Accuracy vs. latency.
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* 4. Head to head (Direct 2-provider picker + ParseJudge matrix table) */}
                 <section className="pa-section rp-card pa-report-card" aria-labelledby="pa-h2h-h">
                   <div className="rp-sec-h pa-sec-h-wrap">
                     <div>
