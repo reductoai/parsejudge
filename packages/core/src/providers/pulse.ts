@@ -40,12 +40,16 @@ export const pulse: ProviderAdapter = {
     if (status !== "completed") return yield* jobFailure("pulse", status, error);
     const { result } = yield* decodeBody("pulse", Completed, response.body);
     let extraction: unknown = record(response.body).result;
-    if ("url" in result) extraction = (yield* sendJson("pulse", HttpClientRequest.get(result.url))).body;
+    let resolvedRaw: unknown = response.body;
+    if ("url" in result) {
+      extraction = (yield* sendJson("pulse", HttpClientRequest.get(result.url))).body;
+      resolvedRaw = { ...record(response.body), result: extraction };
+    }
     const { markdown } = yield* decodeBody("pulse", Extraction, extraction);
     const credits = number(record(extraction).credits_used);
     return Option.some({
       markdown,
-      raw: response.body,
+      raw: resolvedRaw,
       ...(credits === undefined ? {} : { reportedCost: { usd: credits * CREDIT_USD, source: "provider" as const } }),
     });
   }),
