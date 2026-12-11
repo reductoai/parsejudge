@@ -93,7 +93,7 @@ export const BboxOverlay = ({ blocks, hoveredId, selectedId, onHover, onSelect }
         const isSelected = selectedId === item.id;
         const isHovered = hoveredId === item.id;
         const showLabel = isHovered || isSelected;
-        const zIndex = isSelected ? 1000 : isHovered ? 900 : (info?.zIndex ?? 1);
+        const zIndex = info?.zIndex ?? 1;
         const labelBelow = item.bbox.top < 0.04;
         return (
           <button

@@ -134,7 +134,7 @@ const markQuotes = (root: HTMLElement, flags: ReadonlyArray<JudgedError>): Array
       const matches: Array<{ node: Text; at: number }> = [];
       for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         const text = node as Text;
-        if (text.parentElement?.closest(".flag-badges,.math-out")) continue;
+        if (text.parentElement?.closest(".flag-badges,.math-out,.layout-block-head,.layout-block-empty")) continue;
         for (let at = text.data.indexOf(q); at !== -1; at = text.data.indexOf(q, at + 1)) matches.push({ node: text, at });
       }
       const match = matches[quote.occurrence - 1];
@@ -240,13 +240,60 @@ const shouldRenderStructuredBlocks = (markdown: string, blocks: ReadonlyArray<La
   return blockLen >= mdLen * 0.45;
 };
 
-/** Links rendered markdown DOM blocks to partial layout blocks (e.g. figure-only providers) via word overlap. */
+const assignBlockAttrs = (el: HTMLElement, block: LayoutBlock) => {
+  const color = colorForBlockType(block.type);
+  el.dataset.blockId = block.id;
+  el.dataset.blockType = block.type;
+  el.style.setProperty("--blk-color", color.hex);
+  el.style.setProperty("--blk-rgb", color.rgb);
+};
+
+/** Links rendered markdown DOM blocks to partial layout blocks (e.g. figure-only providers) via image attrs and word overlap. */
 const mapDomToBlocks = (root: HTMLElement, blocks: ReadonlyArray<LayoutBlock>) => {
-  const candidates = blocks
-    .filter((b) => b.bbox !== null && b.content.trim().length > 0)
+  const positioned = blocks.filter((b) => b.bbox !== null);
+  if (positioned.length === 0) return;
+
+  const domBlocks = [...root.querySelectorAll<HTMLElement>(".lb")];
+  const matchedDom = new Set<HTMLElement>();
+  const matchedBlocks = new Set<string>();
+
+  // First pass: match image-containing DOM blocks against Figure layout blocks by alt/src or order.
+  const imgDomBlocks = domBlocks.filter((el) => el.querySelector("img") !== null);
+  const figureBlocks = positioned.filter((b) => b.type === "Figure");
+  for (const el of imgDomBlocks) {
+    const imgs = [...el.querySelectorAll<HTMLImageElement>("img")];
+    const tokens = imgs.flatMap((img) => [img.alt, img.getAttribute("src") ?? ""].filter((s) => s.trim().length > 0));
+    const exact = figureBlocks.find(
+      (b) =>
+        !matchedBlocks.has(b.id) &&
+        b.content.trim().length > 0 &&
+        tokens.some((t) => t === b.content || t.includes(b.content) || b.content.includes(t)),
+    );
+    if (exact !== undefined) {
+      assignBlockAttrs(el, exact);
+      matchedDom.add(el);
+      matchedBlocks.add(exact.id);
+    }
+  }
+  const remainingImgDom = imgDomBlocks.filter((el) => !matchedDom.has(el));
+  const remainingFigures = figureBlocks.filter((b) => !matchedBlocks.has(b.id));
+  for (let i = 0; i < Math.min(remainingImgDom.length, remainingFigures.length); i++) {
+    const el = remainingImgDom[i];
+    const blk = remainingFigures[i];
+    if (el !== undefined && blk !== undefined) {
+      assignBlockAttrs(el, blk);
+      matchedDom.add(el);
+      matchedBlocks.add(blk.id);
+    }
+  }
+
+  // Second pass: word-overlap matching for remaining text blocks.
+  const candidates = positioned
+    .filter((b) => !matchedBlocks.has(b.id) && b.content.trim().length > 0)
     .map((b) => ({ block: b, words: wordsOf(b.content) }));
   if (candidates.length === 0) return;
-  for (const el of root.querySelectorAll<HTMLElement>(".lb")) {
+  for (const el of domBlocks) {
+    if (matchedDom.has(el)) continue;
     const mine = WORDS.get(el);
     if (mine === undefined || mine.size === 0) continue;
     let bestBlock: LayoutBlock | null = null;
@@ -258,13 +305,7 @@ const mapDomToBlocks = (root: HTMLElement, blocks: ReadonlyArray<LayoutBlock>) =
         bestBlock = c.block;
       }
     }
-    if (bestBlock !== null) {
-      const color = colorForBlockType(bestBlock.type);
-      el.dataset.blockId = bestBlock.id;
-      el.dataset.blockType = bestBlock.type;
-      el.style.setProperty("--blk-color", color.hex);
-      el.style.setProperty("--blk-rgb", color.rgb);
-    }
+    if (bestBlock !== null) assignBlockAttrs(el, bestBlock);
   }
 };
 

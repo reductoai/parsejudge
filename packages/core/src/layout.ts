@@ -269,9 +269,20 @@ const azureSpans = (obj: Json): Array<AzureSpan> =>
     return offset !== undefined && length !== undefined ? [{ offset, length }] : [];
   });
 
-const azureSpanText = (content: string, spans: ReadonlyArray<AzureSpan>): string =>
+const azureUnits = (content: string, indexType: string): ReadonlyArray<string> | null => {
+  if (indexType === "utf16CodeUnit") return null;
+  if (indexType === "unicodeCodePoint") return Array.from(content);
+  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+    return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(content), (s) => s.segment);
+  }
+  return Array.from(content);
+};
+
+const azureSpanText = (content: string, units: ReadonlyArray<string> | null, spans: ReadonlyArray<AzureSpan>): string =>
   spans
-    .map((s) => content.slice(s.offset, s.offset + s.length))
+    .map((s) =>
+      units === null ? content.slice(s.offset, s.offset + s.length) : units.slice(s.offset, s.offset + s.length).join(""),
+    )
     .join("\n")
     .trim();
 
@@ -298,6 +309,8 @@ const spanContained = (span: AzureSpan, containers: ReadonlyArray<AzureSpan>): b
 const extractAzure = (raw: unknown): Array<LayoutBlock> => {
   const analyzeResult = record(record(raw).analyzeResult);
   const fullContent = string(analyzeResult.content) ?? "";
+  const indexType = string(analyzeResult.stringIndexType) ?? "textElements";
+  const units = azureUnits(fullContent, indexType);
   const page = record(array(analyzeResult.pages)[0]);
   const pageW = number(page.width);
   const pageH = number(page.height);
@@ -310,7 +323,7 @@ const extractAzure = (raw: unknown): Array<LayoutBlock> => {
     const table = record(rawTable);
     const spans = azureSpans(table);
     const bbox = azureRegionBox(table, pageW, pageH);
-    const content = spans.length > 0 ? azureSpanText(fullContent, spans) : "";
+    const content = spans.length > 0 ? azureSpanText(fullContent, units, spans) : "";
     if (bbox === null && content.length === 0) continue;
     for (const s of spans) coveredSpans.push(s);
     items.push({ offset: spans[0]?.offset ?? Number.MAX_SAFE_INTEGER, order: order++, type: "Table", content, bbox });
@@ -321,7 +334,7 @@ const extractAzure = (raw: unknown): Array<LayoutBlock> => {
     const spans = azureSpans(figure);
     const bbox = azureRegionBox(figure, pageW, pageH);
     const caption = string(record(figure.caption).content);
-    const content = spans.length > 0 ? azureSpanText(fullContent, spans) : (caption ?? "");
+    const content = spans.length > 0 ? azureSpanText(fullContent, units, spans) : (caption ?? "");
     if (bbox === null && content.length === 0) continue;
     for (const s of spans) coveredSpans.push(s);
     items.push({ offset: spans[0]?.offset ?? Number.MAX_SAFE_INTEGER, order: order++, type: "Figure", content, bbox });
@@ -332,7 +345,7 @@ const extractAzure = (raw: unknown): Array<LayoutBlock> => {
     const spans = azureSpans(paragraph);
     if (spans.length > 0 && spans.every((s) => spanContained(s, coveredSpans))) continue;
     const bbox = azureRegionBox(paragraph, pageW, pageH);
-    const content = (spans.length > 0 ? azureSpanText(fullContent, spans) : undefined) ?? string(paragraph.content) ?? "";
+    const content = (spans.length > 0 ? azureSpanText(fullContent, units, spans) : undefined) ?? string(paragraph.content) ?? "";
     if (bbox === null && content.trim().length === 0) continue;
     items.push({
       offset: spans[0]?.offset ?? Number.MAX_SAFE_INTEGER,
@@ -348,7 +361,7 @@ const extractAzure = (raw: unknown): Array<LayoutBlock> => {
     const spans = azureSpans(formula);
     if (spans.length > 0 && spans.every((s) => spanContained(s, coveredSpans))) continue;
     const bbox = azureRegionBox(formula, pageW, pageH);
-    const content = string(formula.value) ?? azureSpanText(fullContent, spans);
+    const content = string(formula.value) ?? azureSpanText(fullContent, units, spans);
     if (bbox === null && content.trim().length === 0) continue;
     items.push({ offset: spans[0]?.offset ?? Number.MAX_SAFE_INTEGER, order: order++, type: "Formula", content, bbox });
   }

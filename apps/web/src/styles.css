@@ -529,6 +529,7 @@ body {
 }
 .bbox-layer {
   inset: 0;
+  isolation: isolate;
   pointer-events: none;
   position: absolute;
 }

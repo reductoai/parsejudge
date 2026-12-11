@@ -94,8 +94,10 @@ export const useZoom = () => {
     const stageWidth = st.offsetWidth;
     const stageHeight = st.offsetHeight;
     if (stageWidth <= 0 || stageHeight <= 0) return;
-    const centerX = st.offsetLeft + (box.left + box.width / 2) * stageWidth;
-    const centerY = st.offsetTop + (box.top + box.height / 2) * stageHeight;
+    const stageRect = st.getBoundingClientRect();
+    const viewportRect = el.getBoundingClientRect();
+    const centerX = el.scrollLeft + stageRect.left - viewportRect.left - el.clientLeft + (box.left + box.width / 2) * stageWidth;
+    const centerY = el.scrollTop + stageRect.top - viewportRect.top - el.clientTop + (box.top + box.height / 2) * stageHeight;
     el.scrollTo({
       left: Math.max(0, centerX - el.clientWidth / 2),
       top: Math.max(0, centerY - el.clientHeight / 2),

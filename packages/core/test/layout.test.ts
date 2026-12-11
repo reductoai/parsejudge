@@ -291,6 +291,40 @@ describe("extractLayoutBlocks", () => {
     expect(nutrient[0]?.bbox).toEqual({ left: 0.1, top: 0.9, width: 0.8, height: 0.05 });
   });
 
+  it("decodes Azure spans accurately after non-BMP Unicode characters", () => {
+    const content = "🚀\n\n<table><tr><td>A</td></tr></table>";
+    // "🚀" is 1 text element (grapheme) but 2 UTF-16 code units.
+    const textElementsRaw = {
+      analyzeResult: {
+        content,
+        pages: [{ pageNumber: 1, width: 10, height: 10 }],
+        tables: [
+          {
+            spans: [{ offset: 3, length: 34 }],
+            boundingRegions: [{ pageNumber: 1, polygon: [1, 2, 9, 2, 9, 5, 1, 5] }],
+          },
+        ],
+      },
+    };
+    const utf16Raw = {
+      analyzeResult: {
+        content,
+        stringIndexType: "utf16CodeUnit",
+        pages: [{ pageNumber: 1, width: 10, height: 10 }],
+        tables: [
+          {
+            spans: [{ offset: 4, length: 34 }],
+            boundingRegions: [{ pageNumber: 1, polygon: [1, 2, 9, 2, 9, 5, 1, 5] }],
+          },
+        ],
+      },
+    };
+    expect(extractLayoutBlocks("azure_document_intelligence", textElementsRaw)[0]?.content).toBe(
+      "<table><tr><td>A</td></tr></table>",
+    );
+    expect(extractLayoutBlocks("azure_document_intelligence", utf16Raw)[0]?.content).toBe("<table><tr><td>A</td></tr></table>");
+  });
+
   it("returns empty array when raw response has no bounding boxes", () => {
     expect(extractLayoutBlocks("cohere", { pages: [{ markdown: { content: "hello" } }] })).toEqual([]);
     expect(extractLayoutBlocks("reducto", null)).toEqual([]);
