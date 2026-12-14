@@ -239,6 +239,12 @@ interface DisagreePageItem {
   readonly worstId: string;
 }
 
+const focusSamples = () => {
+  const heading = document.getElementById("pa-inspect-h");
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView();
+};
+
 export const ParseArena = () => {
   usePage("parsearena");
   const user = currentUser();
@@ -710,7 +716,7 @@ export const ParseArena = () => {
   );
 
   useEffect(() => {
-    if (samples.length && location.hash === "#pa-inspect-h") document.getElementById("pa-inspect-h")?.scrollIntoView();
+    if (samples.length && location.hash === "#pa-inspect-h") focusSamples();
   }, [samples.length]);
 
   // Sample pages open the same full-page viewer as an own-document run, with this pair side by side
@@ -1044,11 +1050,7 @@ export const ParseArena = () => {
                         </button>
                       </div>
                       {samples.length > 0 && (
-                        <button
-                          type="button"
-                          className="btn primary pa-inspect-all"
-                          onClick={() => document.getElementById("pa-inspect-h")?.scrollIntoView()}
-                        >
+                        <button type="button" className="btn primary pa-inspect-all" onClick={focusSamples}>
                           <span className="btn-label">Browse {samples.length} sample pages</span>
                           <Icon name="arrow-right" />
                         </button>
@@ -1689,7 +1691,7 @@ export const ParseArena = () => {
                   <section className="pa-section" aria-labelledby="pa-inspect-h">
                     <div className="pa-sec-head">
                       <div>
-                        <h2 id="pa-inspect-h" className="pa-sec-title">
+                        <h2 id="pa-inspect-h" className="pa-sec-title" tabIndex={-1}>
                           Compare models on sample pages
                         </h2>
                         <p className="pa-sec-sub">
