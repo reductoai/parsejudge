@@ -28,8 +28,9 @@ interface PageStat {
   readonly order: number;
   readonly gap: number;
   readonly failed: boolean;
+  readonly unscoredFailure: boolean;
   readonly high: number;
-  /** Score per preset; null when the parse failed, absent while it runs. */
+  /** A failed sample may have a benchmark score. Other failures are null. */
   readonly scores: Readonly<Record<string, number | null>>;
 }
 
@@ -54,7 +55,7 @@ const inFilter = (filter: PageFilter, h2h: HeadToHeadFocus | null) => (p: PageSt
   (filter === "flagged" ? isFlagged(p) : filter === "h2h" ? h2h !== null && h2hMatch(h2h, p.scores) : p.high > 0);
 const sortValue = (p: PageStat, key: string) => {
   if (key === "order") return p.order;
-  if (key === "gap") return p.failed ? Number.POSITIVE_INFINITY : p.gap;
+  if (key === "gap") return p.unscoredFailure ? Number.POSITIVE_INFINITY : p.gap;
   const score = p.scores[key];
   return score === undefined ? -2 : score === null ? -1 : score;
 };
@@ -70,14 +71,14 @@ const pageUrl = (base: string, pageId: string, view: View, h2h: HeadToHeadFocus 
   return `${base}/p/${pageId}${query ? `?${query}` : ""}`;
 };
 
-const pageStats = (run: Run): ReadonlyArray<PageStat> => {
+const pageStats = (run: Run, sample: boolean): ReadonlyArray<PageStat> => {
   const cells = new Map<string, Array<Run["scores"][number]>>();
   for (const cell of run.scores) cells.set(cell.pageId, [...(cells.get(cell.pageId) ?? []), cell]);
   return run.documents
     .flatMap((doc) => doc.pages.map((page) => ({ doc, page })))
     .map(({ doc, page }, order) => {
       const own = cells.get(page.id) ?? [];
-      const values = own.flatMap((c) => (c.status === "succeeded" && c.score !== null ? [c.score] : []));
+      const values = own.flatMap((c) => ((sample || c.status === "succeeded") && c.score !== null ? [c.score] : []));
       return {
         id: page.id,
         filename: doc.filename,
@@ -87,12 +88,13 @@ const pageStats = (run: Run): ReadonlyArray<PageStat> => {
         order,
         gap: values.length > 1 ? Math.max(...values) - Math.min(...values) : 0,
         failed: own.some((c) => c.status === "failed"),
+        unscoredFailure: own.some((c) => c.status === "failed" && (!sample || c.score === null)),
         high: own.reduce((n, c) => n + c.high, 0),
         scores: Object.fromEntries(
           own.flatMap(
             (c): Array<[string, number | null]> =>
               c.status === "failed"
-                ? [[c.presetId, null]]
+                ? [[c.presetId, sample ? c.score : null]]
                 : c.status === "succeeded" && c.score !== null
                   ? [[c.presetId, c.score]]
                   : [],
@@ -620,7 +622,7 @@ const DocPicker = ({
                     );
                   })}
                   <span className="num" style={{ textAlign: "right" }}>
-                    {p.failed ? "–" : p.gap}
+                    {p.unscoredFailure ? "–" : p.gap}
                   </span>
                 </button>
               );
@@ -701,7 +703,7 @@ export const PageCompare = ({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new page clears the focused flag.
   useEffect(() => setFocus(null), [pageId]);
 
-  const stats = useMemo(() => (run === null ? [] : pageStats(run)), [run]);
+  const stats = useMemo(() => (run === null ? [] : pageStats(run, sample)), [run, sample]);
   const position = stats.findIndex((p) => p.id === pageId);
   const current = stats[position];
   const matchup =
@@ -710,7 +712,7 @@ export const PageCompare = ({
     chosenFilter === "h2h" && matchup === null
       ? "all"
       : (chosenFilter ??
-        (h2h !== null && matchup !== null ? "h2h" : current !== undefined && isFlagged(current) ? "flagged" : "all"));
+        (h2h !== null && matchup !== null ? "h2h" : !sample && current !== undefined && isFlagged(current) ? "flagged" : "all"));
   const h2hOn = filter === "h2h" ? matchup : null;
   const sequence = useMemo(() => stats.filter(inFilter(filter, matchup)).sort(bySort(sort)), [stats, filter, matchup, sort]);
   const at = sequence.findIndex((p) => p.id === pageId);
@@ -918,20 +920,20 @@ export const PageCompare = ({
           <main className="pc-table">
             <div className="flex" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 12, justifyContent: "space-between" }}>
               <div>
-                <h2>Every provider on this page</h2>
+                <h2>{sample ? "Every model on this page" : "Every provider on this page"}</h2>
                 <p className="reasoning" style={{ margin: "4px 0 0" }}>
-                  Scores and issues for every provider. Switch to Side by side to read the outputs.
+                  Scores and issues for every {sample ? "model" : "provider"}. Switch to Side by side to read the outputs.
                 </p>
               </div>
               <span style={{ color: "var(--muted)", fontSize: 13 }}>
-                {parses.length} providers · {issues} issues
+                {parses.length} {sample ? "models" : "providers"} · {issues} issues
               </span>
             </div>
             <div className="scroll-x">
               <table>
                 <thead>
                   <tr>
-                    <th>Provider</th>
+                    <th>{sample ? "Model" : "Provider"}</th>
                     <th>Score</th>
                     <th>Issues the judge found</th>
                     <th />

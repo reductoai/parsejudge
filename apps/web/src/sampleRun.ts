@@ -28,13 +28,26 @@ interface SampleSummary {
   readonly models: ReadonlyArray<{ readonly id: string; readonly label: string; readonly listPricePer1k: number | null }>;
 }
 
+export const sampleCard = (summary: SampleSummary, page: SamplePage) => {
+  const models = summary.models.filter(({ id }) => page.outputs[id] !== undefined);
+  const scores = models.map(({ id }) => page.scores[id]).filter((v): v is number => typeof v === "number");
+  const low = Math.min(...scores);
+  const high = Math.max(...scores);
+  const range = low === high ? low.toFixed(1) : `${low.toFixed(1)}–${high.toFixed(1)}`;
+  return {
+    modelCount: models.length,
+    scoreRange: scores.length ? `${range} / 10` : "Not scored",
+    href: `${SAMPLE_BASE}/p/${page.id}?view=all`,
+  };
+};
+
 export interface SampleRun {
   readonly run: Run;
   readonly presets: ReadonlyArray<Preset>;
   readonly pages: ReadonlyMap<string, PageDetail>;
 }
 
-const getJson = <T>(url: string) =>
+export const getSampleData = <T>(url: string) =>
   fetch(url).then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json() as Promise<T>;
@@ -44,8 +57,8 @@ let cached: Promise<SampleRun> | null = null;
 
 export const loadSampleRun = (): Promise<SampleRun> => {
   cached ??= Promise.all([
-    getJson<SampleSummary>("/parsearena-data/summary.json"),
-    getJson<ReadonlyArray<SamplePage>>("/parsearena-data/samples.json"),
+    getSampleData<SampleSummary>("/parsearena-data/summary.json"),
+    getSampleData<ReadonlyArray<SamplePage>>("/parsearena-data/samples.json"),
   ]).then(([summary, samples]) => {
     const models = summary.models.filter((m) => samples.some((s) => s.outputs[m.id] !== undefined));
     const high = (out: SampleOutput | undefined) => (out?.errors ?? []).filter((e) => e.severity === "high").length;
@@ -73,7 +86,7 @@ export const loadSampleRun = (): Promise<SampleRun> => {
               pageId: s.id,
               presetId: m.id,
               status: out.ok ? "succeeded" : "failed",
-              score: out.ok ? score : null,
+              score,
               high: high(out),
             },
           ];
@@ -84,7 +97,7 @@ export const loadSampleRun = (): Promise<SampleRun> => {
           presetId: m.id,
           label: m.label,
           pages: samples.length,
-          failedPages: 0,
+          failedPages: samples.filter((s) => s.outputs[m.id]?.ok === false).length,
           meanScore: null,
           medianScore: null,
           highSeverityRate: null,
@@ -135,7 +148,7 @@ export const loadSampleRun = (): Promise<SampleRun> => {
                 markdown: out.ok ? out.markdown : null,
                 error: out.ok ? null : (out.error ?? "Parse failed."),
                 warning: null,
-                score: out.ok ? (s.scores[m.id] ?? null) : null,
+                score: s.scores[m.id] ?? null,
                 reasoning: out.reasoning ?? null,
                 errors: out.errors ?? null,
               },

@@ -1932,7 +1932,7 @@
 
 .pjx .pa-dg-pair-row {
   display: grid;
-  grid-template-columns: 56px 16px minmax(0, 1fr) auto;
+  grid-template-columns: 56px 16px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   font-size: 12.5px;
@@ -2400,14 +2400,26 @@
 }
 
 /* Sample page grid: each card opens the full-page viewer */
+.pjx #pa-inspect-h {
+  scroll-margin-top: 24px;
+}
 .pjx .pa-sample-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 14px;
   margin-top: 14px;
 }
-.pjx .pa-sample-card {
-  cursor: pointer;
+.pjx .pa-sample-card .pa-dg-sample-foot {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+}
+.pjx .pa-sample-range {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .pjx .pa-sample-thumb {
   display: block;
@@ -2424,6 +2436,10 @@
   font-size: 12px;
 }
 
+.pjx .pa-row-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .pjx .pa-row-btn {
   display: inline-flex;
   align-items: center;

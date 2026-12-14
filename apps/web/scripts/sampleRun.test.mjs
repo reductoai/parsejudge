@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { parse } from "../src/router.ts";
+import { loadSampleRun, sampleCard } from "../src/sampleRun.ts";
+
+const read = (path) => JSON.parse(readFileSync(new URL(`../public${path}`, import.meta.url), "utf8"));
+const summary = read("/parsearena-data/summary.json");
+const samples = read("/parsearena-data/samples.json");
+const pages = read("/parsearena-data/pages.json");
+
+test("each example opens all models and shows the same scores as the benchmark, including scored failures", async (t) => {
+  t.mock.method(globalThis, "fetch", async (path) => Response.json(read(path)));
+  const viewer = await loadSampleRun();
+  assert.equal(samples.length, summary.inspectableSamples);
+  assert.ok(samples.length > 0);
+  for (const sample of samples) {
+    const row = pages.rows.find((r) => r[3] === sample.id);
+    const card = sampleCard(summary, sample);
+    const url = new URL(card.href, "https://parsejudge.com");
+    const route = parse(url.pathname, url.search);
+    assert.equal(route.sample, true);
+    assert.equal(route.view, "all");
+    assert.equal(route.pageId, sample.id);
+    const { parses } = viewer.pages.get(route.pageId);
+    assert.equal(card.modelCount, parses.length);
+    assert.equal(parses.length, summary.models.length);
+    for (const result of parses) {
+      assert.equal(result.score, row[2][pages.modelIds.indexOf(result.presetId)]);
+      if (result.status === "failed") assert.equal(result.score, 1);
+    }
+    const scores = row[2].filter((s) => s !== null).sort((a, b) => a - b);
+    const endpoints = new Set([scores[0], scores.at(-1)]);
+    assert.equal(card.scoreRange, `${[...endpoints].map((n) => n.toFixed(1)).join("–")} / 10`);
+  }
+});
+
+test("ties, missing outputs and unscored pages never produce a spurious range", () => {
+  const data = { models: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+  const page = { id: "test", outputs: { a: {}, b: {} }, scores: { a: 8, b: 8, c: 1 } };
+  assert.equal(sampleCard(data, page).modelCount, 2);
+  assert.equal(sampleCard(data, page).scoreRange, "8.0 / 10");
+  assert.equal(sampleCard(data, { ...page, scores: { a: null } }).scoreRange, "Not scored");
+});
+
+test("overall accuracy and every head-to-head result agree with the individual page scores", () => {
+  assert.equal(pages.rows.length, summary.samples);
+  const ids = pages.modelIds;
+  assert.equal(summary.headToHead.length, ids.length * (ids.length - 1));
+  for (const model of summary.models) {
+    const scores = pages.rows.map((row) => row[2][ids.indexOf(model.id)]).filter((n) => n !== null);
+    const mean = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+    assert.ok(Math.abs(mean - model.mean) < 0.000501, model.id);
+  }
+  for (const pair of summary.headToHead) {
+    const a = ids.indexOf(pair.modelId);
+    const b = ids.indexOf(pair.opponentId);
+    const counts = { wins: 0, losses: 0, ties: 0 };
+    for (const [, , scores] of pages.rows) {
+      if (scores[a] === null || scores[b] === null) continue;
+      counts[scores[a] > scores[b] ? "wins" : scores[a] < scores[b] ? "losses" : "ties"]++;
+    }
+    assert.deepEqual(counts, { wins: pair.wins, losses: pair.losses, ties: pair.ties });
+  }
+});
