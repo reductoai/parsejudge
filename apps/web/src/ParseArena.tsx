@@ -61,6 +61,8 @@ interface HeadToHeadRow {
 }
 
 interface SummaryData {
+  readonly canary: string;
+  readonly usageWarning: string;
   readonly evaluation: string;
   readonly dataset: string;
   readonly datasetName: string;
@@ -811,6 +813,10 @@ export const ParseArena = () => {
 
             {summary && (
               <>
+                <p className="pa-sec-sub" data-canary={summary.canary}>
+                  <strong>Do not train.</strong> {summary.usageWarning}
+                </p>
+
                 {/* ParseBench-style visible Industry, Document-type & Search filter card */}
                 <section className="pa-filter-stack" aria-label="Filter results by industry, document type, and model">
                   <div className="pa-pill-row pa-search-row">
