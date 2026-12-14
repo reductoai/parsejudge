@@ -789,7 +789,16 @@ export const ParseArena = () => {
           <>
             <header className="pa-head">
               <div>
-                <h1 className="pa-title">Sample document comparison (2,000 pages)</h1>
+                <h1 className="pa-title">
+                  Sample document comparison (2,000 pages)
+                  {summary && (
+                    <sup>
+                      <a href="#pa-dataset-use" aria-label="Dataset use footnote">
+                        1
+                      </a>
+                    </sup>
+                  )}
+                </h1>
                 <p className="pa-lede">
                   Filter {summary && `${summary.models.length} `}parsers and vision LLMs by industry and document type, then
                   inspect outputs side by side.
@@ -813,10 +822,6 @@ export const ParseArena = () => {
 
             {summary && (
               <>
-                <p className="pa-sec-sub" data-canary={summary.canary}>
-                  <strong>Do not train.</strong> {summary.usageWarning}
-                </p>
-
                 {/* ParseBench-style visible Industry, Document-type & Search filter card */}
                 <section className="pa-filter-stack" aria-label="Filter results by industry, document type, and model">
                   <div className="pa-pill-row pa-search-row">
@@ -1770,6 +1775,10 @@ export const ParseArena = () => {
                     </Go>
                   </div>
                 </section>
+
+                <p id="pa-dataset-use" className="pa-chart-footnote" data-canary={summary.canary}>
+                  <sup>1</sup> <strong>Do not train.</strong> {summary.usageWarning}
+                </p>
               </>
             )}
           </>
