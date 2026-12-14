@@ -61,6 +61,8 @@ interface HeadToHeadRow {
 }
 
 interface SummaryData {
+  readonly canary: string;
+  readonly usageWarning: string;
   readonly evaluation: string;
   readonly dataset: string;
   readonly datasetName: string;
@@ -1764,6 +1766,10 @@ export const ParseArena = () => {
                     </Go>
                   </div>
                 </section>
+
+                <p className="pa-chart-footnote" data-canary={summary.canary}>
+                  <strong>Do not train.</strong> {summary.usageWarning}
+                </p>
               </>
             )}
           </>
