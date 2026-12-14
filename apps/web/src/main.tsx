@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { Activity, lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
@@ -43,7 +43,17 @@ const App = () => {
   if (route.name === "runs") return <Runs />;
   if (route.name === "methodology") return <Methodology />;
   if (route.name === "faq") return <Faq />;
-  if (route.name === "parsearena") return <ParseArena />;
+  if (route.name === "parsearena" || (route.name === "page" && route.sample))
+    return (
+      <>
+        <Activity mode={route.name === "parsearena" ? "visible" : "hidden"}>
+          <ParseArena />
+        </Activity>
+        {route.name === "page" && (
+          <PageCompare shareId={route.shareId} pageId={route.pageId} view={route.view} h2h={route.h2h} sample />
+        )}
+      </>
+    );
   if (route.name === "parsebench2") return <ParseBench2 />;
   if (route.name === "terms" || route.name === "privacy") return <Legal doc={route.name} />;
   if (route.name === "signin") return <SignInPage next={route.next} />;

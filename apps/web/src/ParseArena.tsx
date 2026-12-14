@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { currentUser } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
+import { checkedPair } from "./h2h.ts";
 import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
 import { ProviderMark } from "./ProviderMark.tsx";
+import { priceAxis } from "./priceAxis.ts";
 import { navigate } from "./router.ts";
-import { SAMPLE_BASE, SAMPLE_PAIR_KEY } from "./sampleRun.ts";
+import { getSampleData, SAMPLE_BASE, SAMPLE_PAIR_KEY, sampleCard } from "./sampleRun.ts";
+import { useWidth } from "./useWidth.ts";
 
 const scoreTier = (score: number): "high" | "mid" | "warn" | "low" =>
   score >= 9.0 ? "high" : score >= 8.5 ? "mid" : score >= 8.0 ? "warn" : "low";
@@ -133,6 +136,12 @@ const SERIES_PALETTE = [
   "#059669", // emerald
   "#ea580c", // burnt orange
   "#475569", // slate
+  "var(--plum-400)",
+  "var(--pine-500)",
+  "var(--rust-700)",
+  "var(--slate-400)",
+  "var(--carmine-800)",
+  "var(--espresso-600)",
 ];
 
 const fmtPrice = (per1k: number | null) => {
@@ -233,6 +242,12 @@ interface DisagreePageItem {
   readonly worstId: string;
 }
 
+const focusSamples = () => {
+  const heading = document.getElementById("pa-inspect-h");
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView();
+};
+
 export const ParseArena = () => {
   usePage("parsearena");
   const user = currentUser();
@@ -250,7 +265,7 @@ export const ParseArena = () => {
   const sortBy: "score" | "price" | "weighted" = priceWeight === 0 ? "score" : priceWeight === 100 ? "price" : "weighted";
   const [modelQuery, setModelQuery] = useState<string>("");
 
-  // Checkbox selection for detailed report graphs, H2H, and disagreement (top 5 preselected)
+  // Checkbox selection for charts, head-to-head matrix and score gaps.
   const [selectedIds, setSelectedIds] = useState<ReadonlyArray<string>>([]);
 
   // Direct 2-provider H2H pair
@@ -266,39 +281,28 @@ export const ParseArena = () => {
   const [inspectSubset, setInspectSubset] = useState<string>("all");
 
   useEffect(() => {
+    if (summary) return;
     Promise.all([
-      fetch("/parsearena-data/summary.json").then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json() as Promise<SummaryData>;
-      }),
-      fetch("/parsearena-data/pages.json")
-        .then((r) => (r.ok ? (r.json() as Promise<PagesData>) : null))
-        .catch(() => null),
-      fetch("/parsearena-data/samples.json")
-        .then((r) => (r.ok ? (r.json() as Promise<ReadonlyArray<SamplePage>>) : []))
-        .catch(() => []),
+      getSampleData<SummaryData>("/parsearena-data/summary.json"),
+      getSampleData<PagesData>("/parsearena-data/pages.json"),
+      getSampleData<ReadonlyArray<SamplePage>>("/parsearena-data/samples.json"),
     ])
       .then(([sum, pgs, smps]) => {
+        if (
+          sum.models.some((m) => !pgs.modelIds.includes(m.id)) ||
+          sum.samples !== pgs.rows.length ||
+          sum.inspectableSamples !== smps.length
+        ) {
+          throw new Error("The benchmark files do not match. Please refresh the page.");
+        }
         setSummary(sum);
         setPagesData(pgs);
         setSamples(smps);
 
-        // Preselect the top 5 plus every Reducto model so all of them show in the charts
-        const top5 = sum.models.slice(0, 5).map((m) => m.id);
-        setSelectedIds(sum.models.filter((m) => top5.includes(m.id) || m.provider === "Reducto").map((m) => m.id));
-
-        const reducto = sum.models.find((m) => m.provider === "Reducto")?.id ?? sum.models[0]?.id ?? "";
-        const stable = reducto === "reducto-r1-latest" ? sum.models.find((m) => m.id === "reducto-r1")?.id : undefined;
-        const second =
-          stable ??
-          sum.models.find((m) => m.id !== reducto && top5.includes(m.id))?.id ??
-          sum.models.find((m) => m.id !== reducto)?.id ??
-          "";
-        setH2hA(reducto);
-        setH2hB(second);
+        setSelectedIds(sum.models.map((m) => m.id));
       })
       .catch((e) => setLoadError(String(e)));
-  }, []);
+  }, [summary]);
 
   // Deterministic series color per model (Reducto r-1 always brand plum)
   const colorById = useMemo(() => {
@@ -314,18 +318,16 @@ export const ParseArena = () => {
     return map;
   }, [summary]);
 
-  const modelIdxById = useMemo(() => {
-    const map = new Map<string, number>();
-    if (!summary) return map;
-    for (let i = 0; i < summary.models.length; i++) {
-      const m = summary.models[i];
-      if (m) map.set(m.id, i);
-    }
-    return map;
-  }, [summary]);
+  const modelIdxById = useMemo(() => new Map(pagesData?.modelIds.map((id, i) => [id, i])), [pagesData]);
 
-  const subsetByIdx = useMemo(() => summary?.subsets ?? [], [summary]);
-  const industryByIdx = useMemo(() => summary?.industries ?? [], [summary]);
+  const subsetByIdx = useMemo(
+    () => pagesData?.subsetIds.map((id) => summary?.subsets.find((s) => s.id === id)) ?? [],
+    [summary, pagesData],
+  );
+  const industryByIdx = useMemo(
+    () => pagesData?.industryIds.map((id) => summary?.industries.find((i) => i.id === id)) ?? [],
+    [summary, pagesData],
+  );
 
   // Active filtered pages from pages.json (supports combined Industry × Document type!)
   const activePages = useMemo(() => {
@@ -391,7 +393,7 @@ export const ParseArena = () => {
     const industryRows = pagesData ? (indIdx === -1 ? pagesData.rows : pagesData.rows.filter((r) => r[1] === indIdx)) : [];
 
     const rows = base.map((m) => {
-      const mi = modelIdxById.get(m.id) ?? 0;
+      const mi = modelIdxById.get(m.id) ?? -1;
       const color = colorById.get(m.id) ?? "#475569";
 
       const subsetMeans: Record<string, number | null> = {};
@@ -400,9 +402,8 @@ export const ParseArena = () => {
           subsetMeans[sub.id] = m.bySubset[sub.id] ?? null;
         }
       } else {
-        for (let si = 0; si < summary.subsets.length; si++) {
-          const sub = summary.subsets[si];
-          if (!sub) continue;
+        for (const sub of summary.subsets) {
+          const si = pagesData.subsetIds.indexOf(sub.id);
           let sum = 0;
           let cnt = 0;
           for (const r of industryRows) {
@@ -552,44 +553,16 @@ export const ParseArena = () => {
     return out;
   }, [pagesData, checkedRows, activePages]);
 
-  const h2hEligibleModels = useMemo(() => rankedRows.map((r) => r.model), [rankedRows]);
-  const effectiveH2hA = useMemo(
-    () => (h2hEligibleModels.some((m) => m.id === h2hA) ? h2hA : (h2hEligibleModels[0]?.id ?? "")),
-    [h2hEligibleModels, h2hA],
-  );
-  const effectiveH2hB = useMemo(() => {
-    if (h2hEligibleModels.some((m) => m.id === h2hB)) return h2hB;
-    return h2hEligibleModels.find((m) => m.id !== effectiveH2hA)?.id ?? effectiveH2hA;
-  }, [h2hEligibleModels, h2hB, effectiveH2hA]);
-
-  // Direct 2-provider H2H calculation (respecting active model type and slice filters)
-  const directH2H = useMemo(() => {
-    if (!pagesData || !effectiveH2hA || !effectiveH2hB || effectiveH2hA === effectiveH2hB) return null;
-    const ia = modelIdxById.get(effectiveH2hA);
-    const ib = modelIdxById.get(effectiveH2hB);
-    if (ia === undefined || ib === undefined) return null;
-    let wins = 0;
-    let ties = 0;
-    let losses = 0;
-    let diffSum = 0;
-    for (const r of activePages) {
-      const sa = r[2][ia];
-      const sb = r[2][ib];
-      if (sa === null || sa === undefined || sb === null || sb === undefined) continue;
-      diffSum += sa - sb;
-      if (Math.abs(sa - sb) < 0.05) ties++;
-      else if (sa > sb) wins++;
-      else losses++;
-    }
-    const total = wins + ties + losses;
-    return { wins, ties, losses, total, meanDiff: total > 0 ? diffSum / total : 0 };
-  }, [pagesData, effectiveH2hA, effectiveH2hB, modelIdxById, activePages]);
+  const h2hEligibleModels = checkedRows.map((r) => r.model);
+  const [effectiveH2hA, effectiveH2hB] = checkedPair(h2hEligibleModels, h2hA, h2hB);
+  const directH2H = h2hMatrix.get(`${effectiveH2hA}::${effectiveH2hB}`);
 
   // Per-document-type scores for checked models (respecting industryFilter)
   const docTypeSeries = useMemo(() => {
     if (!summary || !pagesData || checkedRows.length === 0) return [];
     const indIdx = industryFilter === "all" ? -1 : pagesData.industryIds.indexOf(industryFilter);
-    return summary.subsets.map((sub, si) => {
+    return summary.subsets.map((sub) => {
+      const si = pagesData.subsetIds.indexOf(sub.id);
       const slice = pagesData.rows.filter((r) => r[0] === si && (indIdx === -1 || r[1] === indIdx));
       const means = checkedRows.map((row) => {
         const vals: number[] = [];
@@ -717,21 +690,23 @@ export const ParseArena = () => {
     [samples, inspectSubset],
   );
 
+  useEffect(() => {
+    if (samples.length && location.hash === "#pa-inspect-h") focusSamples();
+  }, [samples.length]);
+
   // Sample pages open the same full-page viewer as an own-document run, with this pair side by side
   const openViewer = (pageId: string, a?: string, b?: string) => {
     if (a && b && a !== b) localStorage.setItem(SAMPLE_PAIR_KEY, JSON.stringify([a, b]));
     navigate(`${SAMPLE_BASE}/p/${pageId}`);
   };
 
-  const jumpToInspectModel = (id: string) => {
-    const page =
-      samples.find((s) => (subsetFilter === "all" || s.subset === subsetFilter) && s.outputs[id] !== undefined) ??
-      samples.find((s) => s.outputs[id] !== undefined);
-    if (!page) return;
-    const rival = Object.entries(page.scores)
-      .filter(([m, sc]) => m !== id && typeof sc === "number")
-      .sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0))[0]?.[0];
-    openViewer(page.id, id, rival);
+  const matchingSamples = samples.filter(
+    (s) => (subsetFilter === "all" || s.subset === subsetFilter) && (industryFilter === "all" || s.industry === industryFilter),
+  );
+  const jumpToInspectModel = (id: string, page: SamplePage) => {
+    const rival = checkedRows.find((r) => r.model.id !== id && page.outputs[r.model.id]);
+    if (rival) openViewer(page.id, id, rival.model.id);
+    else navigate(`${SAMPLE_BASE}/p/${page.id}?view=all`);
   };
 
   const jumpToInspectPage = (id: string, bestId?: string, worstId?: string) => openViewer(id, bestId, worstId);
@@ -749,7 +724,7 @@ export const ParseArena = () => {
 
   // Price scatter points (only checked models that have a published $/1k price; never invent prices)
   const pricedChecked = useMemo(
-    () => checkedRows.filter((r) => r.model.listPricePer1k !== null && r.model.listPricePer1k > 0),
+    () => checkedRows.filter((r) => r.sliceCount > 0 && r.model.listPricePer1k !== null && r.model.listPricePer1k > 0),
     [checkedRows],
   );
   const unpricedChecked = useMemo(
@@ -757,6 +732,12 @@ export const ParseArena = () => {
     [checkedRows],
   );
 
+  const noPages = "No pages match this industry and document type. Change either filter above.";
+  const checkedLabel = `${checkedRows.length} checked model${checkedRows.length === 1 ? "" : "s"}`;
+  const noGaps =
+    matchingSamples.length === 0
+      ? "No sample pages match these filters. Change the industry or document type."
+      : `No sample pages have a gap of ${gapThreshold} or more points between checked models. ${gapThreshold > 2 ? "Try a smaller gap." : "Try different models or filters."}`;
   return (
     <Shell topbar={<SiteBar user={user} active="examples" />} label="ParseArena example">
       <main className="page pa-page">
@@ -808,7 +789,7 @@ export const ParseArena = () => {
               <div>
                 <h1 className="pa-title">Sample document comparison (2,000 pages)</h1>
                 <p className="pa-lede">
-                  Filter {summary ? summary.models.length : 14} parsers and vision LLMs by industry and document type, then
+                  Filter {summary && `${summary.models.length} `}parsers and vision LLMs by industry and document type, then
                   inspect outputs side by side.
                 </p>
               </div>
@@ -824,7 +805,7 @@ export const ParseArena = () => {
 
             {loadError && (
               <div className="pa-error" role="alert">
-                Could not load ParseArena summary data: {loadError}
+                Could not load the sample comparison: {loadError}
               </div>
             )}
 
@@ -845,7 +826,7 @@ export const ParseArena = () => {
                         id="pa-model-search"
                         type="search"
                         className="pa-search-input"
-                        placeholder="Search models or providers (e.g. Reducto, Gemini, Mistral, OCR)..."
+                        placeholder="Search the model table"
                         value={modelQuery}
                         onChange={(e) => setModelQuery(e.target.value)}
                       />
@@ -925,7 +906,9 @@ export const ParseArena = () => {
 
                 {/* 1. Accuracy vs. price scatter chart first so the accuracy-cost trade-off is visible at a glance */}
                 <section className="pa-section" aria-label="Accuracy vs. price">
-                  {checkedRows.length === 0 ? (
+                  {activePageCount === 0 ? (
+                    <div className="rp-card pa-empty">{noPages}</div>
+                  ) : checkedRows.length === 0 ? (
                     <div className="rp-card pa-empty">
                       Select at least one model in the comparison table below to plot Accuracy vs. price.
                     </div>
@@ -935,27 +918,23 @@ export const ParseArena = () => {
                         <div>
                           <div className="rp-chart-t">Accuracy vs. price</div>
                           <div className="pa-card-sub">
-                            Active slice mean vs. price per 1,000 pages (log scale; measured token/routing cost where available,
-                            else published list price)
+                            Showing {pricedChecked.length} of {checkedLabel}. Prices per 1,000 pages use measured costs when
+                            available, otherwise list prices.
                           </div>
                         </div>
                       </div>
-                      {activePageCount === 0 ? (
+                      {pricedChecked.length === 0 ? (
                         <div className="pa-chart-empty">
-                          No pages match this Industry × Document type filter. Reset one of the filters above to plot scores.
-                        </div>
-                      ) : pricedChecked.length === 0 ? (
-                        <div className="pa-chart-empty">
-                          None of the currently checked models have a published or measured per-1,000-page price. Check another
-                          model below to plot Accuracy vs. price.
+                          No price available for {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}. Check a model
+                          with a price in the table below.
                         </div>
                       ) : (
-                        <PriceScatterChart rows={pricedChecked.filter((r) => r.sliceCount > 0)} />
+                        <PriceScatterChart rows={pricedChecked} />
                       )}
                       {unpricedChecked.length > 0 && pricedChecked.length > 0 && (
                         <div className="pa-chart-footnote">
-                          Omitted (no published per-page price): {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}
-                          .
+                          Not plotted because no price is available:{" "}
+                          {unpricedChecked.map((r) => shortModelLabel(r.model)).join(", ")}.
                         </div>
                       )}
                     </div>
@@ -975,7 +954,11 @@ export const ParseArena = () => {
                               ? `Provider comparison (${100 - priceWeight}% accuracy / ${priceWeight}% price)`
                               : "Provider comparison"}
                         <span className="pa-title-count">{activePageCount.toLocaleString("en-US")} pages</span>
-                        {(isFiltered || category !== "all" || priceWeight !== 0) && (
+                        {(isFiltered ||
+                          category !== "all" ||
+                          priceWeight !== 0 ||
+                          modelQuery ||
+                          selectedIds.length !== summary.models.length) && (
                           <button
                             type="button"
                             className="pa-link-btn pa-reset-inline"
@@ -984,6 +967,10 @@ export const ParseArena = () => {
                               setSubsetFilter("all");
                               setCategory("all");
                               setPriceWeight(0);
+                              setSelectedIds(summary.models.map((m) => m.id));
+                              setModelQuery("");
+                              setH2hA("");
+                              setH2hB("");
                             }}
                           >
                             Reset
@@ -993,6 +980,7 @@ export const ParseArena = () => {
                       <p className="pa-sec-sub">
                         Ordered by blind judge accuracy (1-10) by default. Click Accuracy or Price to re-sort, or adjust the
                         weight slider below. Check models to compare them in the charts.
+                        {normalizedQuery && " Search only filters this table. Hidden rows stay checked."}
                       </p>
                     </div>
                     <div className="pa-table-controls">
@@ -1048,18 +1036,9 @@ export const ParseArena = () => {
                           All ({sortedRankedRows.length})
                         </button>
                       </div>
-                      {(filteredSamples[0] ?? samples[0]) && (
-                        <button
-                          type="button"
-                          className="btn primary pa-inspect-all"
-                          onClick={() => {
-                            const first = filteredSamples[0] ?? samples[0];
-                            if (!first) return;
-                            const sortedChecked = sortedRankedRows.filter((r) => selectedSet.has(r.model.id));
-                            openViewer(first.id, sortedChecked[0]?.model.id, sortedChecked[1]?.model.id);
-                          }}
-                        >
-                          <span className="btn-label">Inspect all pages</span>
+                      {samples.length > 0 && (
+                        <button type="button" className="btn primary pa-inspect-all" onClick={focusSamples}>
+                          <span className="btn-label">Browse {samples.length} sample pages</span>
                           <Icon name="arrow-right" />
                         </button>
                       )}
@@ -1112,9 +1091,7 @@ export const ParseArena = () => {
                   </div>
 
                   {activePageCount === 0 ? (
-                    <div className="rp-card pa-empty">
-                      No pages match this Industry × Document type combination. Try resetting one of the filters above.
-                    </div>
+                    <div className="rp-card pa-empty">{noPages}</div>
                   ) : (
                     <div className="pa-table-wrap">
                       <table className="pa-table">
@@ -1183,6 +1160,7 @@ export const ParseArena = () => {
                             visibleRankedRows.map(({ row, rank }) => {
                               const m = row.model;
                               const checked = selectedSet.has(m.id);
+                              const example = matchingSamples.find((s) => s.outputs[m.id] !== undefined);
                               return (
                                 <tr key={m.id} className={checked ? "is-checked" : undefined}>
                                   <td>
@@ -1210,9 +1188,9 @@ export const ParseArena = () => {
                                           {m.failed > 0 && (
                                             <span
                                               className="pa-badge warn"
-                                              title={`${m.failed} pages failed to parse and were scored as empty output`}
+                                              title={`${m.failed} pages failed to parse across the full benchmark and scored 1/10`}
                                             >
-                                              {m.failed} failed
+                                              {m.failed} failed overall
                                             </span>
                                           )}
                                         </span>
@@ -1271,7 +1249,13 @@ export const ParseArena = () => {
                                     );
                                   })}
                                   <td>
-                                    <button type="button" className="pa-row-btn" onClick={() => jumpToInspectModel(m.id)}>
+                                    <button
+                                      type="button"
+                                      className="pa-row-btn"
+                                      disabled={!example}
+                                      title={example ? "Inspect matching sample" : "No sample available for these filters"}
+                                      onClick={() => example && jumpToInspectModel(m.id, example)}
+                                    >
                                       Inspect →
                                     </button>
                                   </td>
@@ -1303,7 +1287,7 @@ export const ParseArena = () => {
                         <div>
                           <div className="rp-chart-t">Accuracy by document type</div>
                           <div className="pa-card-sub">
-                            Mean 1-10 score across all 6 ParseArena categories
+                            Mean score (1–10) for {checkedLabel} across all document types
                             {industryFilter !== "all"
                               ? ` · ${summary.industries.find((i) => i.id === industryFilter)?.label}`
                               : ""}
@@ -1317,8 +1301,11 @@ export const ParseArena = () => {
                         onSelectSubset={(id) => setSubsetFilter(subsetFilter === id ? "all" : id)}
                       />
                       <div className="pa-chart-footnote">
-                        Offline ParseArena runs do not record per-page latency, so document-type breakdown is shown here instead
-                        of Accuracy vs. latency.
+                        {docTypeSeries.some((s) => !s.count) &&
+                          `No pages for: ${docTypeSeries
+                            .filter((s) => !s.count)
+                            .map((s) => shortSubsetLabel(s.subset))
+                            .join(", ")}.`}
                       </div>
                     </div>
                   )}
@@ -1330,132 +1317,135 @@ export const ParseArena = () => {
                     <div>
                       <h2 id="pa-h2h-h">Head to head</h2>
                       <span className="rp-count">
-                        Wins · ties · losses, row against column ({activePageCount.toLocaleString("en-US")} pages ·{" "}
-                        {activeSliceLabel})
+                        Wins · ties · losses, row against column ({checkedLabel} · {activePageCount.toLocaleString("en-US")} pages
+                        · {activeSliceLabel})
                       </span>
                     </div>
                   </div>
 
-                  {/* Direct 2-provider selector */}
-                  <div className="pa-h2h-direct">
-                    <div className="pa-h2h-pickers">
-                      <select
-                        className="pa-select"
-                        aria-label="First model for head-to-head comparison"
-                        value={effectiveH2hA}
-                        onChange={(e) => setH2hA(e.target.value)}
-                      >
-                        {h2hEligibleModels.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="pa-vs-badge">vs</span>
-                      <select
-                        className="pa-select"
-                        aria-label="Second model for head-to-head comparison"
-                        value={effectiveH2hB}
-                        onChange={(e) => setH2hB(e.target.value)}
-                      >
-                        {h2hEligibleModels.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {directH2H && directH2H.total > 0 ? (
-                      <div className="pa-h2h-direct-stats">
-                        <span className="pa-h2h-stat win">
-                          <strong>{directH2H.wins.toLocaleString("en-US")}</strong> wins (
-                          {((directH2H.wins / directH2H.total) * 100).toFixed(1)}%)
-                        </span>
-                        <span className="pa-h2h-stat tie">
-                          <strong>{directH2H.ties.toLocaleString("en-US")}</strong> ties
-                        </span>
-                        <span className="pa-h2h-stat loss">
-                          <strong>{directH2H.losses.toLocaleString("en-US")}</strong> losses (
-                          {((directH2H.losses / directH2H.total) * 100).toFixed(1)}%)
-                        </span>
-                        <span className="pa-h2h-stat delta">
-                          Avg delta:{" "}
-                          <strong>
-                            {directH2H.meanDiff >= 0 ? "+" : ""}
-                            {directH2H.meanDiff.toFixed(2)}
-                          </strong>
-                        </span>
-                      </div>
-                    ) : (
-                      <span className="pa-card-sub">Pick two different models to compare directly.</span>
-                    )}
-                  </div>
-
-                  {checkedRows.length < 2 ? (
-                    <div className="pa-chart-empty">Check at least 2 models in the table above to view the matrix.</div>
+                  {activePageCount === 0 ? (
+                    <div className="pa-chart-empty">{noPages}</div>
+                  ) : checkedRows.length < 2 ? (
+                    <div className="pa-chart-empty">Check at least two models in the table above to compare them.</div>
                   ) : (
-                    <div className="h2h-scroll pa-h2h-matrix-wrap">
-                      <table className="h2h pa-h2h-table">
-                        <thead>
-                          <tr>
-                            <th />
-                            {checkedRows.map((col) => (
-                              <th key={col.model.id}>vs {shortModelLabel(col.model)}</th>
+                    <>
+                      <div className="pa-h2h-direct">
+                        <div className="pa-h2h-pickers">
+                          <select
+                            className="pa-select"
+                            aria-label="First model for head-to-head comparison"
+                            value={effectiveH2hA}
+                            onChange={(e) => setH2hA(e.target.value)}
+                          >
+                            {h2hEligibleModels.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.label}
+                              </option>
                             ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {checkedRows.map((row) => (
-                            <tr key={row.model.id}>
-                              <th scope="row">
-                                <span className="pa-dot" style={{ background: row.color }} />
-                                {shortModelLabel(row.model)}
-                              </th>
-                              {checkedRows.map((col) => {
-                                if (row.model.id === col.model.id) {
+                          </select>
+                          <span className="pa-vs-badge">vs</span>
+                          <select
+                            className="pa-select"
+                            aria-label="Second model for head-to-head comparison"
+                            value={effectiveH2hB}
+                            onChange={(e) => setH2hB(e.target.value)}
+                          >
+                            {h2hEligibleModels.map((m) => (
+                              <option key={m.id} value={m.id} disabled={m.id === effectiveH2hA}>
+                                {m.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {directH2H && directH2H.total > 0 ? (
+                          <div className="pa-h2h-direct-stats">
+                            <span className="pa-h2h-stat win">
+                              <strong>{directH2H.wins.toLocaleString("en-US")}</strong> wins (
+                              {((directH2H.wins / directH2H.total) * 100).toFixed(1)}%)
+                            </span>
+                            <span className="pa-h2h-stat tie">
+                              <strong>{directH2H.ties.toLocaleString("en-US")}</strong> ties
+                            </span>
+                            <span className="pa-h2h-stat loss">
+                              <strong>{directH2H.losses.toLocaleString("en-US")}</strong> losses (
+                              {((directH2H.losses / directH2H.total) * 100).toFixed(1)}%)
+                            </span>
+                            <span className="pa-h2h-stat delta">
+                              Mean score difference:{" "}
+                              <strong>
+                                {directH2H.diffSum >= 0 ? "+" : ""}
+                                {(directH2H.diffSum / directH2H.total).toFixed(2)}
+                              </strong>
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="pa-card-sub">No pages have scores for both models.</span>
+                        )}
+                      </div>
+
+                      <div className="h2h-scroll pa-h2h-matrix-wrap">
+                        <table className="h2h pa-h2h-table">
+                          <thead>
+                            <tr>
+                              <th />
+                              {checkedRows.map((col) => (
+                                <th key={col.model.id}>vs {shortModelLabel(col.model)}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {checkedRows.map((row) => (
+                              <tr key={row.model.id}>
+                                <th scope="row">
+                                  <span className="pa-dot" style={{ background: row.color }} />
+                                  {shortModelLabel(row.model)}
+                                </th>
+                                {checkedRows.map((col) => {
+                                  if (row.model.id === col.model.id) {
+                                    return (
+                                      <td key={col.model.id} className="pa-h2h-diag">
+                                        -
+                                      </td>
+                                    );
+                                  }
+                                  const cell = h2hMatrix.get(`${row.model.id}::${col.model.id}`);
+                                  if (!cell || cell.total === 0) return <td key={col.model.id}>–</td>;
+                                  const activePair = effectiveH2hA === row.model.id && effectiveH2hB === col.model.id;
                                   return (
-                                    <td key={col.model.id} className="pa-h2h-diag">
-                                      -
+                                    <td key={col.model.id} className={`pa-h2h-cell${activePair ? " is-active" : ""}`}>
+                                      <button
+                                        type="button"
+                                        className="pa-h2h-btn"
+                                        onClick={() => {
+                                          setH2hA(row.model.id);
+                                          setH2hB(col.model.id);
+                                        }}
+                                        title={`Compare ${row.model.label} vs ${col.model.label}`}
+                                      >
+                                        <span className="pa-wtl-w">{cell.wins}</span>
+                                        <span className="pa-wtl-sep">·</span>
+                                        <span className="pa-wtl-t">{cell.ties}</span>
+                                        <span className="pa-wtl-sep">·</span>
+                                        <span className="pa-wtl-l">{cell.losses}</span>
+                                      </button>
                                     </td>
                                   );
-                                }
-                                const cell = h2hMatrix.get(`${row.model.id}::${col.model.id}`);
-                                if (!cell || cell.total === 0) return <td key={col.model.id}>–</td>;
-                                const activePair = h2hA === row.model.id && h2hB === col.model.id;
-                                return (
-                                  <td key={col.model.id} className={`pa-h2h-cell${activePair ? " is-active" : ""}`}>
-                                    <button
-                                      type="button"
-                                      className="pa-h2h-btn"
-                                      onClick={() => {
-                                        setH2hA(row.model.id);
-                                        setH2hB(col.model.id);
-                                      }}
-                                      title={`Compare ${row.model.label} vs ${col.model.label}`}
-                                    >
-                                      <span className="pa-wtl-w">{cell.wins}</span>
-                                      <span className="pa-wtl-sep">·</span>
-                                      <span className="pa-wtl-t">{cell.ties}</span>
-                                      <span className="pa-wtl-sep">·</span>
-                                      <span className="pa-wtl-l">{cell.losses}</span>
-                                    </button>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                 </section>
 
-                {/* 4. Where providers disagree (clear category summary + clickable sample-page gap cards) */}
+                {/* Where models disagree */}
                 <section className="pa-section rp-card dg-card pa-report-card" aria-labelledby="pa-dg-h">
                   <div className="rp-sec-h pa-dg-head">
                     <div>
                       <div className="pa-dg-title-row">
-                        <h2 id="pa-dg-h">Where providers disagree</h2>
+                        <h2 id="pa-dg-h">Where models disagree</h2>
                         <button
                           type="button"
                           className={`pa-dg-help-btn${showDisagreeHelp ? " is-active" : ""}`}
@@ -1465,16 +1455,12 @@ export const ParseArena = () => {
                           How scoring works
                         </button>
                       </div>
-                      <p className="pa-dg-explain">
-                        Shows which document types and sample pages have the widest score gaps between the providers you checked
-                        above. Click a document type to filter rankings, or open any sample page to compare outputs side by side.
-                      </p>
+                      <p className="pa-dg-explain">Score gaps compare only the models checked above.</p>
                       {showDisagreeHelp && (
                         <div className="pa-dg-help-box" role="note">
-                          Each page is scored from 0 to 10 by a blind judge that never sees provider names. A page&rsquo;s{" "}
-                          <strong>score gap</strong> is the highest score minus the lowest score among your checked providers (for
-                          example, 9.5 vs 6.0 is a 3.5-point gap). Use the checkboxes in the rankings table above to pick which
-                          providers are compared across all charts.
+                          Each page is scored from 1 to 10 by a blind judge that never sees provider names. A page&rsquo;s{" "}
+                          <strong>score gap</strong> is the highest score minus the lowest score among your checked models. For
+                          example, scores of 9 and 6 give a 3-point gap.
                         </div>
                       )}
                     </div>
@@ -1531,10 +1517,12 @@ export const ParseArena = () => {
                     </div>
                   </div>
 
-                  {checkedRows.length < 2 ? (
-                    <div className="pa-chart-empty">Check at least 2 models above to see where providers disagree.</div>
+                  {activePageCount === 0 ? (
+                    <div className="pa-chart-empty">{noPages}</div>
+                  ) : checkedRows.length < 2 ? (
+                    <div className="pa-chart-empty">Check at least 2 models above to see where they disagree.</div>
                   ) : disagreeData.all.length === 0 ? (
-                    <div className="pa-chart-empty">No pages match this Industry × Document type filter.</div>
+                    <div className="pa-chart-empty">No pages have scores for two checked models.</div>
                   ) : disagreeView === "categories" ? (
                     <>
                       <div className="pa-dg-cat-grid">
@@ -1589,7 +1577,7 @@ export const ParseArena = () => {
                       </div>
                       {topInspectableDisagreements.length > 0 && (
                         <div className="pa-dg-jump-box">
-                          <div className="pa-dg-jump-title">Inspect sample pages where checked providers disagreed most:</div>
+                          <div className="pa-dg-jump-title">Sample pages with the largest score gaps:</div>
                           <div className="pa-dg-jump-list">
                             {topInspectableDisagreements.slice(0, 4).map((item) => {
                               const pts = Number.isInteger(item.gap) ? String(item.gap) : item.gap.toFixed(1);
@@ -1617,26 +1605,14 @@ export const ParseArena = () => {
                         </div>
                       )}
                     </>
-                  ) : disagreeView === "chart" ? (
-                    topInspectableDisagreements.length === 0 ? (
-                      <div className="pa-chart-empty">
-                        No inspectable sample pages in this filter have a score gap of {gapThreshold}+ points among the checked
-                        providers. Try switching to 2+ pts or resetting a filter.
-                      </div>
-                    ) : (
-                      <DisagreeLineChart
-                        items={topInspectableDisagreements}
-                        checkedRows={checkedRows}
-                        onInspect={(item) =>
-                          item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)
-                        }
-                      />
-                    )
                   ) : topInspectableDisagreements.length === 0 ? (
-                    <div className="pa-chart-empty">
-                      No inspectable sample pages in this filter have a score gap of {gapThreshold}+ points among the checked
-                      providers. Try switching to 2+ pts or resetting a filter.
-                    </div>
+                    <div className="pa-chart-empty">{noGaps}</div>
+                  ) : disagreeView === "chart" ? (
+                    <DisagreeLineChart
+                      items={topInspectableDisagreements}
+                      checkedRows={checkedRows}
+                      onInspect={(item) => item.inspectableId && jumpToInspectPage(item.inspectableId, item.bestId, item.worstId)}
+                    />
                   ) : (
                     <div className="pa-dg-sample-grid">
                       {topInspectableDisagreements.map((item) => {
@@ -1644,6 +1620,8 @@ export const ParseArena = () => {
                         const worstScore = item.scores.find((s) => s.modelId === item.worstId);
                         const bestModel = summary.models.find((m) => m.id === item.bestId);
                         const worstModel = summary.models.find((m) => m.id === item.worstId);
+                        const highTies = item.scores.filter((s) => s.score === item.max).length - 1;
+                        const lowTies = item.scores.filter((s) => s.score === item.min).length - 1;
                         return (
                           <button
                             key={item.inspectableId}
@@ -1661,6 +1639,7 @@ export const ParseArena = () => {
                                   <span className="pa-dg-pair-tag is-best">Highest</span>
                                   <ProviderMark provider={bestModel?.provider ?? bestScore.label} size={15} />
                                   <span className="pa-dg-pair-name">{bestScore.label}</span>
+                                  <span>{highTies > 0 && `+${highTies} tied`}</span>
                                   <span className="pa-score-pill is-high">{bestScore.score.toFixed(1)}</span>
                                 </div>
                               )}
@@ -1669,6 +1648,7 @@ export const ParseArena = () => {
                                   <span className="pa-dg-pair-tag is-worst">Lowest</span>
                                   <ProviderMark provider={worstModel?.provider ?? worstScore.label} size={15} />
                                   <span className="pa-dg-pair-name">{worstScore.label}</span>
+                                  <span>{lowTies > 0 && `+${lowTies} tied`}</span>
                                   <span className="pa-score-pill is-low">{worstScore.score.toFixed(1)}</span>
                                 </div>
                               )}
@@ -1689,12 +1669,12 @@ export const ParseArena = () => {
                   <section className="pa-section" aria-labelledby="pa-inspect-h">
                     <div className="pa-sec-head">
                       <div>
-                        <h2 id="pa-inspect-h" className="pa-sec-title">
-                          Inspect document outputs side by side
+                        <h2 id="pa-inspect-h" className="pa-sec-title" tabIndex={-1}>
+                          Compare models on sample pages
                         </h2>
                         <p className="pa-sec-sub">
-                          {samples.length} pages from the same 2,000 behind the rankings above. Open a page to compare any two
-                          models next to the original, with the judge's score and issues for each.
+                          Each page shows its three highest scores across all models, regardless of the chart filters. For ties,
+                          we show up to two names, including a Reducto model if one tied. Open a page to see every score.
                         </p>
                       </div>
                     </div>
@@ -1727,50 +1707,39 @@ export const ParseArena = () => {
 
                     <div className="pa-sample-grid">
                       {filteredSamples.map((s) => {
-                        const pool = checkedRows.length > 1 ? checkedRows.map((r) => r.model) : summary.models;
-                        const scored = pool
-                          .flatMap((m) => {
-                            const sc = s.scores[m.id];
-                            return typeof sc === "number" ? [{ m, sc }] : [];
-                          })
-                          .sort((a, b) => b.sc - a.sc);
-                        const best = scored[0];
-                        const worst = scored.at(-1);
+                        const card = sampleCard(summary, s);
                         return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className="pa-dg-sample-card pa-sample-card"
-                            onClick={() => openViewer(s.id, best?.m.id, worst?.m.id)}
-                          >
+                          <Go key={s.id} className="pa-dg-sample-card pa-sample-card" to={card.href}>
                             <img className="pa-sample-thumb" src={s.image} alt="" loading="lazy" />
                             <div className="pa-dg-sample-top">
                               <span className="pa-dg-sample-cat">{s.subsetLabel}</span>
                               <span className="pa-sample-ind">{s.industryLabel}</span>
                             </div>
-                            <div className="pa-dg-sample-pair">
-                              {best && (
-                                <div className="pa-dg-pair-row">
-                                  <span className="pa-dg-pair-tag is-best">Highest</span>
-                                  <ProviderMark provider={best.m.provider} size={15} />
-                                  <span className="pa-dg-pair-name">{best.m.label}</span>
-                                  <span className="pa-score-pill is-high">{best.sc.toFixed(1)}</span>
+                            <div className="pa-sample-range">
+                              <span>Score range</span>
+                              <span>{card.scoreRange}</span>
+                            </div>
+                            <div className="pa-score-list">
+                              {card.topScores.map(({ score, shown, more }) => (
+                                <div className="pa-score-row" key={score}>
+                                  <strong>{score}/10</strong>
+                                  <span>
+                                    {shown.map((model, i) => (
+                                      <span key={model.id} className="pa-tie-name">
+                                        {shortModelLabel(model)}
+                                        {i < shown.length - 1 || more > 0 ? ", " : ""}
+                                      </span>
+                                    ))}
+                                    {more > 0 && <span className="pa-tie-more">and {more} more</span>}
+                                  </span>
                                 </div>
-                              )}
-                              {worst && best && worst.sc !== best.sc && (
-                                <div className="pa-dg-pair-row">
-                                  <span className="pa-dg-pair-tag is-worst">Lowest</span>
-                                  <ProviderMark provider={worst.m.provider} size={15} />
-                                  <span className="pa-dg-pair-name">{worst.m.label}</span>
-                                  <span className="pa-score-pill is-low">{worst.sc.toFixed(1)}</span>
-                                </div>
-                              )}
+                              ))}
                             </div>
                             <div className="pa-dg-sample-foot">
                               <span className="mono">{s.id}</span>
-                              <span className="pa-dg-jump-go">Open side by side →</span>
+                              <span className="pa-dg-jump-go">View all {card.modelCount} models →</span>
                             </div>
-                          </button>
+                          </Go>
                         );
                       })}
                     </div>
@@ -1809,51 +1778,24 @@ export const ParseArena = () => {
 
 const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedModelRow> }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hoverRow, setHoverRow] = useState<{ row: ComputedModelRow; xPct: number; yPct: number } | null>(null);
-  const W = 920;
-  const H = 290;
-  const m = { l: 48, r: 44, t: 16, b: 44 };
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const [box, W] = useWidth(920);
+  const H = W < 480 ? 264 : 320;
+  const m = { l: 48, r: 20, t: 16, b: 48 };
   const prices = rows.map((r) => r.model.listPricePer1k ?? 1);
-  const minP = Math.min(...prices);
-  const maxP = Math.max(...prices);
-  const pad = Math.max(0.15, 0.08 * (Math.log(Math.max(minP * 2, maxP)) - Math.log(Math.max(0.5, minP))));
-  const lx0 = Math.log(Math.max(0.5, minP)) - pad;
-  const lx1 = Math.log(Math.max(minP * 2, maxP)) + pad;
+  const { scale: sx, ticks: xTicks } = priceAxis(prices, m.l + 16, W - m.r - 16);
   const minScore = Math.max(1, Math.floor(Math.min(...rows.map((r) => r.sliceMean))) - 1);
 
-  const sx = (p: number) => m.l + ((Math.log(p) - lx0) / (lx1 - lx0 || 1)) * (W - m.l - m.r);
   const sy = (s: number) => m.t + ((10 - s) / (10 - minScore)) * (H - m.t - m.b);
-  const xTicks = [1, 2, 5, 10, 20, 30, 50].filter((t) => Math.log(t) >= lx0 && Math.log(t) <= lx1);
   const yTicks: number[] = [];
   for (let v = minScore; v <= 10; v++) yTicks.push(v);
 
-  const midX = (m.l + W - m.r) / 2;
-  const midY = (m.t + H - m.b) / 2;
-  const activeRow = rows.find((r) => r.model.id === selectedId) ?? rows[0] ?? null;
-
-  // Match ParseJudge report-charts.ts vertical label de-collision
-  const placed: number[] = [];
-  const sortedPoints = rows
-    .slice()
-    .sort((a, b) => b.sliceMean - a.sliceMean)
-    .map((r) => {
-      const cx = sx(r.model.listPricePer1k ?? 1);
-      const cy = sy(r.sliceMean);
-      let ly = cy + 4;
-      for (const p of placed) if (Math.abs(p - ly) < 16) ly = p + 16;
-      placed.push(ly);
-      const right = cx < W - 280;
-      return { r, cx, cy, ly, right };
-    });
+  const activeRow = rows.find((r) => r.model.id === (hoverId ?? selectedId)) ?? rows[0];
 
   return (
     <>
-      <div className="pa-svg-stage">
+      <div className="pa-svg-stage" ref={box}>
         <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score versus price scatter plot">
-          <rect className="pa-zone pa-zone-ideal" x={m.l} y={m.t} width={midX - m.l} height={midY - m.t} rx={4} />
-          <text className="pa-zone-l pa-zone-ideal-l" x={m.l + 8} y={m.t + 16}>
-            Ideal
-          </text>
           {yTicks.map((v) => (
             <g key={v}>
               <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
@@ -1864,7 +1806,7 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
           ))}
           {xTicks.map((t) => (
             <text key={t} className="pa-ax-txt" x={sx(t)} y={H - m.b + 16} textAnchor="middle">
-              ${t}
+              {fmtPrice(t)}
             </text>
           ))}
           <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 2} textAnchor="middle">
@@ -1879,7 +1821,9 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
           >
             Mean score
           </text>
-          {sortedPoints.map(({ r, cx, cy, ly, right }) => {
+          {rows.map((r) => {
+            const cx = sx(r.model.listPricePer1k ?? 1);
+            const cy = sy(r.sliceMean);
             const isAct = activeRow?.model.id === r.model.id;
             return (
               // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
@@ -1890,8 +1834,8 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
                 tabIndex={0}
                 aria-label={`Select ${r.model.label}: ${r.sliceMean.toFixed(2)} at ${fmtPrice(r.model.listPricePer1k)} per 1k pages`}
                 onClick={() => setSelectedId(r.model.id)}
-                onMouseEnter={() => setHoverRow({ row: r, xPct: (cx / W) * 100, yPct: (cy / H) * 100 })}
-                onMouseLeave={() => setHoverRow(null)}
+                onMouseEnter={() => W >= 560 && setHoverId(r.model.id)}
+                onMouseLeave={() => setHoverId(null)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -1899,54 +1843,65 @@ const PriceScatterChart = ({ rows }: { readonly rows: ReadonlyArray<ComputedMode
                   }
                 }}
               >
-                <circle cx={cx} cy={cy} r={isAct ? 6 : 5} fill={r.color} />
-                {Math.abs(ly - 4 - cy) > 6 && (
-                  <line
-                    x1={cx + (right ? 5 : -5)}
-                    y1={cy}
-                    x2={right ? cx + 8 : cx - 8}
-                    y2={ly - 4}
-                    stroke={r.color}
-                    strokeWidth={1}
-                    opacity={0.7}
-                  />
-                )}
-                <text
-                  className={`pa-pt-lbl${isAct ? " is-active" : ""}`}
-                  x={right ? cx + 10 : cx - 10}
-                  y={ly}
-                  textAnchor={right ? "start" : "end"}
-                >
-                  {shortModelLabel(r.model)} <tspan className="pa-pt-val">{r.sliceMean.toFixed(1)}</tspan>
-                </text>
+                <circle cx={cx} cy={cy} r={isAct ? 6 : 5} fill={r.color} stroke="var(--base-white)" />
               </g>
             );
           })}
+          {activeRow && (
+            <circle
+              cx={sx(activeRow.model.listPricePer1k ?? 1)}
+              cy={sy(activeRow.sliceMean)}
+              r={9}
+              fill="none"
+              stroke={activeRow.color}
+              strokeWidth={2}
+              pointerEvents="none"
+            />
+          )}
         </svg>
-        {hoverRow && (
-          <div
-            className="pa-float-tip"
-            style={{ left: `${Math.max(18, Math.min(82, hoverRow.xPct))}%`, top: `${Math.max(6, hoverRow.yPct)}%` }}
-          >
-            <div className="pa-float-tip-title">
-              {hoverRow.row.model.label} <span className="pa-float-tip-m">· {hoverRow.row.model.provider}</span>
-            </div>
-            <div className="pa-float-tip-sub">
-              {hoverRow.row.sliceMean.toFixed(2)} mean · {fmtPrice(hoverRow.row.model.listPricePer1k)} / 1k pages
-            </div>
-          </div>
-        )}
       </div>
       {activeRow && (
         <div className="pa-chart-readout" role="status">
           <div className="pa-readout-left">
             <ProviderMark provider={activeRow.model.provider} size={16} />
-            <strong>{activeRow.model.label}</strong>
+            {W < 560 ? (
+              <select
+                className="pa-select"
+                aria-label="Highlight a model on the price chart"
+                value={activeRow.model.id}
+                onChange={(e) => setSelectedId(e.target.value)}
+              >
+                {rows.map((r) => (
+                  <option key={r.model.id} value={r.model.id}>
+                    {shortModelLabel(r.model)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <strong>{activeRow.model.label}</strong>
+            )}
           </div>
           <div className="pa-readout-stats">
             <span className={`pa-score-pill is-${scoreTier(activeRow.sliceMean)}`}>{activeRow.sliceMean.toFixed(2)} / 10</span>
             <span className="pa-readout-price">{fmtPrice(activeRow.model.listPricePer1k)} per 1k pages</span>
           </div>
+        </div>
+      )}
+      {W >= 560 && (
+        <div className="pa-mini-legend">
+          {rows.map((r) => (
+            <button
+              type="button"
+              key={r.model.id}
+              className={`pa-leg-btn${activeRow === r ? " is-active" : ""}`}
+              onMouseEnter={() => setHoverId(r.model.id)}
+              onMouseLeave={() => setHoverId(null)}
+              onClick={() => setSelectedId(r.model.id)}
+            >
+              <span className="pa-dot" style={{ background: r.color }} />
+              {shortModelLabel(r.model)} · {r.sliceMean.toFixed(2)}
+            </button>
+          ))}
         </div>
       )}
     </>
@@ -1964,30 +1919,32 @@ const DisagreeLineChart = ({
   readonly onInspect: (item: DisagreePageItem) => void;
 }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const W = 820;
+  const [box, width] = useWidth(820);
+  const W = Math.max(width, items.length * 28 + 64);
   const H = 264;
-  const m = { l: 42, r: 22, t: 14, b: 62 };
+  const m = { l: 44, r: 22, t: 14, b: 48 };
   const plotH = H - m.t - m.b;
   const stepX = items.length > 1 ? (W - m.l - m.r) / (items.length - 1) : 0;
   const sx = (i: number) => (items.length === 1 ? (m.l + W - m.r) / 2 : m.l + i * stepX);
-  const sy = (s: number) => m.t + ((10 - s) / 10) * plotH;
-  const yTicks = [0, 2, 4, 6, 8, 10];
+  const sy = (s: number) => m.t + ((10 - s) / 9) * plotH;
+  const yTicks = [1, 2, 4, 6, 8, 10];
   const maxGap = Math.max(1, ...items.map((x) => x.gap));
   const hovered = hoverIdx !== null ? (items[hoverIdx] ?? null) : null;
 
   return (
     <div className="pa-dg-line-wrap">
-      <div className="pa-svg-stage">
+      <div className="pa-svg-stage" style={{ overflowX: W > width ? "auto" : "visible" }} ref={box}>
         <svg
           className="pa-svg-chart"
+          style={{ width: W }}
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label="Provider scores across widest-gap sample pages"
+          aria-label="Model scores across widest-gap sample pages"
         >
           <rect x={m.l} y={m.t} width={W - m.l - m.r} height={plotH} fill="#fafafa" rx={4} />
           {yTicks.map((v) => (
             <g key={v}>
-              <line className={v === 0 ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+              <line className={v === 1 ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
               <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
                 {v}
               </text>
@@ -2000,13 +1957,10 @@ const DisagreeLineChart = ({
             textAnchor="middle"
             transform={`rotate(-90 12 ${m.t + plotH / 2})`}
           >
-            Judge score (0-10)
+            Judge score (1–10)
           </text>
           <text className="pa-ax-txt" x={m.l - 8} y={H - m.b + 24} textAnchor="end">
             Gap
-          </text>
-          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-            Widest score gaps first (highest minus lowest checked provider). Click any column to inspect side by side.
           </text>
 
           {/* Colored model curves */}
@@ -2074,11 +2028,11 @@ const DisagreeLineChart = ({
             );
           })}
         </svg>
-        {hovered && hoverIdx !== null && (
+        {hovered && hoverIdx !== null && width >= 540 && (
           <div
             className="pa-float-tip pa-float-tip-wide"
             style={{
-              left: `${Math.max(16, Math.min(84, (sx(hoverIdx) / W) * 100))}%`,
+              left: Math.max(120, Math.min(W - 120, sx(hoverIdx))),
               top: "12%",
             }}
           >
@@ -2099,6 +2053,9 @@ const DisagreeLineChart = ({
             </div>
           </div>
         )}
+      </div>
+      <div className="pa-chart-hint">
+        {W > width && "Scroll sideways for more pages. "}Select a column to compare the outputs side by side.
       </div>
       <div className="pa-dg-legend">
         {checkedRows.map((row) => (
@@ -2133,9 +2090,10 @@ const DocTypeChart = ({
   readonly onSelectSubset: (subsetId: string) => void;
 }) => {
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
-  const W = 920;
-  const H = 260;
-  const m = { l: 48, r: 32, t: 16, b: 44 };
+  const [box, W] = useWidth(920);
+  const compact = W < 540;
+  const H = compact ? 300 : 260;
+  const m = { l: 48, r: 32, t: 16, b: compact ? 94 : 48 };
   const allVals = series.flatMap((s) => s.means.map((x) => x.mean).filter((v): v is number => v !== null));
   const minScore = allVals.length > 0 ? Math.max(1, Math.floor(Math.min(...allVals)) - 1) : 5;
   const stepX = series.length > 1 ? (W - m.l - m.r) / (series.length - 1) : 0;
@@ -2148,103 +2106,105 @@ const DocTypeChart = ({
 
   return (
     <>
-      <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mean score by document type">
-        {yTicks.map((v) => (
-          <g key={v}>
-            <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
-            <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
-              {v}
-            </text>
-          </g>
-        ))}
-        {series.map((s, i) => (
-          // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
-          <g
-            key={s.subset.id}
-            className="pa-chart-pt"
-            role="button"
-            tabIndex={0}
-            aria-label={`Filter rankings to ${s.subset.label}`}
-            onClick={() => onSelectSubset(s.subset.id)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelectSubset(s.subset.id);
-              }
-            }}
-          >
-            {activeSubset === s.subset.id && (
-              <rect className="pa-zone" x={sx(i) - 24} y={m.t} width={48} height={H - m.t - m.b} rx={4} />
-            )}
-            <text
-              className={`pa-ax-txt${activeSubset === s.subset.id ? " is-active" : ""}`}
-              x={sx(i)}
-              y={H - m.b + 16}
-              textAnchor="middle"
-            >
-              {shortSubsetLabel(s.subset)}
-            </text>
-          </g>
-        ))}
-        <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
-          Document type (click a label to filter)
-        </text>
-        <text
-          className="pa-ax-title"
-          x={12}
-          y={(m.t + H - m.b) / 2}
-          textAnchor="middle"
-          transform={`rotate(-90 12 ${(m.t + H - m.b) / 2})`}
-        >
-          Mean score
-        </text>
-        {checkedRows.map((row) => {
-          const pts = series
-            .map((s, i) => {
-              const found = s.means.find((x) => x.modelId === row.model.id);
-              return found?.mean !== null && found?.mean !== undefined
-                ? { x: sx(i), y: sy(found.mean), v: found.mean, sub: s.subset.label }
-                : null;
-            })
-            .filter((p): p is { x: number; y: number; v: number; sub: string } => p !== null);
-          if (pts.length === 0) return null;
-          const d = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-          const muted = spotlightRow === null && checkedRows.length > 6 && row.model.provider !== "Reducto";
-          const isSpot = spotlightRow === null ? !muted : spotlightRow.model.id === row.model.id;
-          return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: Clicking a model curve spotlights it and shows exact scores below.
-            <g
-              key={row.model.id}
-              className="pa-chart-pt"
-              opacity={isSpot ? 1 : 0.18}
-              onClick={() => setSpotlightId(spotlightId === row.model.id ? null : row.model.id)}
-            >
-              <path
-                d={d}
-                fill="none"
-                stroke={row.color}
-                strokeWidth={spotlightRow?.model.id === row.model.id ? 3 : 2}
-                strokeLinejoin="round"
-              />
-              {pts.map((p) => (
-                <circle
-                  key={p.sub}
-                  cx={p.x}
-                  cy={p.y}
-                  r={spotlightRow?.model.id === row.model.id ? 4.5 : 3.5}
-                  fill={row.color}
-                  stroke="#fff"
-                  strokeWidth={1.2}
-                >
-                  <title>
-                    {row.model.label} · {p.sub}: {p.v.toFixed(2)}
-                  </title>
-                </circle>
-              ))}
+      <div ref={box}>
+        <svg className="pa-svg-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Mean score by document type">
+          {yTicks.map((v) => (
+            <g key={v}>
+              <line className={v === minScore ? "pa-ax-base" : "pa-ax-grid"} x1={m.l} x2={W - m.r} y1={sy(v)} y2={sy(v)} />
+              <text className="pa-ax-txt" x={m.l - 8} y={sy(v) + 4} textAnchor="end">
+                {v}
+              </text>
             </g>
-          );
-        })}
-      </svg>
+          ))}
+          {series.map((s, i) => (
+            // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML <button>.
+            <g
+              key={s.subset.id}
+              className="pa-chart-pt"
+              role="button"
+              tabIndex={0}
+              aria-label={`Filter rankings to ${s.subset.label}`}
+              onClick={() => onSelectSubset(s.subset.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectSubset(s.subset.id);
+                }
+              }}
+            >
+              {activeSubset === s.subset.id && (
+                <rect className="pa-zone" x={sx(i) - 24} y={m.t} width={48} height={H - m.t - m.b} rx={4} />
+              )}
+              <text
+                className={`pa-ax-txt${activeSubset === s.subset.id ? " is-active" : ""}`}
+                x={sx(i)}
+                y={H - m.b + 16}
+                transform={compact ? `rotate(-55 ${sx(i)} ${H - m.b + 16})` : undefined}
+                textAnchor={compact ? "end" : "middle"}
+              >
+                {shortSubsetLabel(s.subset)}
+              </text>
+            </g>
+          ))}
+          <text className="pa-ax-title" x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle">
+            Select a label to filter by type
+          </text>
+          <text
+            className="pa-ax-title"
+            x={12}
+            y={(m.t + H - m.b) / 2}
+            textAnchor="middle"
+            transform={`rotate(-90 12 ${(m.t + H - m.b) / 2})`}
+          >
+            Mean score
+          </text>
+          {checkedRows.map((row) => {
+            const pts = series
+              .map((s, i) => {
+                const found = s.means.find((x) => x.modelId === row.model.id);
+                return found?.mean !== null && found?.mean !== undefined
+                  ? { i, x: sx(i), y: sy(found.mean), v: found.mean, sub: s.subset.label }
+                  : null;
+              })
+              .filter((p) => p !== null);
+            if (pts.length === 0) return null;
+            const d = pts.map((p, i) => `${pts[i - 1]?.i === p.i - 1 ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+            const isSpot = spotlightRow === null || spotlightRow.model.id === row.model.id;
+            return (
+              // biome-ignore lint/a11y/noStaticElementInteractions: Clicking a model curve spotlights it and shows exact scores below.
+              <g
+                key={row.model.id}
+                className="pa-chart-pt"
+                opacity={isSpot ? 1 : 0.18}
+                onClick={() => setSpotlightId(spotlightId === row.model.id ? null : row.model.id)}
+              >
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={row.color}
+                  strokeWidth={spotlightRow?.model.id === row.model.id ? 3 : 2}
+                  strokeLinejoin="round"
+                />
+                {pts.map((p) => (
+                  <circle
+                    key={p.sub}
+                    cx={p.x}
+                    cy={p.y}
+                    r={spotlightRow?.model.id === row.model.id ? 4.5 : 3.5}
+                    fill={row.color}
+                    stroke="#fff"
+                    strokeWidth={1.2}
+                  >
+                    <title>
+                      {row.model.label} · {p.sub}: {p.v.toFixed(2)}
+                    </title>
+                  </circle>
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
       <div className="pa-mini-legend">
         {checkedRows.map((row) => {
           const isAct = spotlightRow?.model.id === row.model.id;
@@ -2280,10 +2240,7 @@ const DocTypeChart = ({
           </div>
         </div>
       ) : (
-        <div className="pa-chart-hint">
-          {checkedRows.length > 6 ? "Reducto models are highlighted. " : ""}Click any model above to isolate its curve and view
-          exact scores.
-        </div>
+        <div className="pa-chart-hint">Click any model above to isolate its curve and view exact scores.</div>
       )}
     </>
   );

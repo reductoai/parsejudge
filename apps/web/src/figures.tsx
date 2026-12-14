@@ -5,20 +5,7 @@ import { scaleLinear } from "d3-scale";
 import { linkHorizontal } from "d3-shape";
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
-const useWidth = (fallback: number) => {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const el = box.current;
-    if (el === null) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(Math.round(entry.contentRect.width));
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [box, width] as const;
-};
+import { useWidth } from "./useWidth.ts";
 
 export const Figure = ({
   n,

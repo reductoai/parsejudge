@@ -1,5 +1,12 @@
 /** A head-to-head focus, "a wins over / ties with / loses to b", kept in the URL as `?h2h=<a>:<outcome>:<b>`. */
 export type Outcome = "wins" | "ties" | "losses";
+
+export const checkedPair = (models: ReadonlyArray<{ id: string }>, first: string, second: string) => {
+  const a = models.find((m) => m.id === first) ?? models.find((m) => m.id !== second) ?? models[0];
+  const b = models.find((m) => m.id === second && m !== a) ?? models.find((m) => m !== a);
+  return [a?.id ?? "", b?.id ?? ""] as const;
+};
+
 export interface HeadToHeadFocus {
   readonly a: string;
   readonly b: string;
