@@ -1030,27 +1030,6 @@
   fill: rgba(107, 63, 160, 0.05);
 }
 
-.pjx .pa-zone-ideal {
-  fill: rgba(22, 163, 74, 0.08);
-}
-
-.pjx .pa-zone-l {
-  font-size: 10.5px;
-  font-weight: 600;
-  fill: #6b3fa0;
-  opacity: 0.75;
-}
-
-.pjx .pa-zone-ideal-l {
-  fill: #15803d;
-  opacity: 0.9;
-}
-
-.pjx .pa-pt-val {
-  fill: var(--grey-500);
-  font-weight: 400;
-}
-
 .pjx .pa-float-tip {
   position: absolute;
   transform: translate(-50%, -115%);
@@ -1080,11 +1059,6 @@
 .pjx .pa-float-tip-m {
   font-weight: 400;
   color: #a1a1aa;
-}
-
-.pjx .pa-float-tip-sub {
-  margin-top: 2px;
-  color: #e4e4e7;
 }
 
 .pjx .pa-float-tip-list {
@@ -1153,19 +1127,13 @@
 
 .pjx .pa-ax-txt {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   fill: var(--grey-600);
 }
 
 .pjx .pa-ax-title {
-  font-size: 10.5px;
+  font-size: 12px;
   fill: var(--grey-600);
-}
-
-.pjx .pa-pt-lbl {
-  font-size: 10.5px;
-  font-weight: 500;
-  fill: var(--text-primary);
 }
 
 .pjx .pa-mini-legend,
@@ -1207,6 +1175,7 @@
 }
 
 .pjx .pa-h2h-pickers {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1752,7 +1721,6 @@
   cursor: pointer;
 }
 
-.pjx .pa-pt-lbl.is-active,
 .pjx .pa-ax-txt.is-active {
   font-weight: 700;
   fill: #5b0f5c;
@@ -1773,6 +1741,8 @@
 }
 
 .pjx .pa-readout-left {
+  min-width: 0;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1780,6 +1750,7 @@
 }
 
 .pjx .pa-readout-stats {
+  flex-wrap: wrap;
   display: inline-flex;
   align-items: center;
   gap: 10px;

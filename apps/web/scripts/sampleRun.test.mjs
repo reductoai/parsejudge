@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { checkedPair } from "../src/h2h.ts";
+import { priceAxis } from "../src/priceAxis.ts";
 import { parse } from "../src/router.ts";
 import { loadSampleRun, sampleCard } from "../src/sampleRun.ts";
 
@@ -41,6 +43,31 @@ test("ties, missing outputs and unscored pages never produce a spurious range", 
   assert.equal(sampleCard(data, page).modelCount, 2);
   assert.equal(sampleCard(data, page).scoreRange, "8.0 / 10");
   assert.equal(sampleCard(data, { ...page, scores: { a: null } }).scoreRange, "Not scored");
+});
+
+test("every possible price range has legible ticks, even for close or identical prices", () => {
+  const prices = summary.models.map((m) => m.listPricePer1k).filter((p) => p > 0);
+  for (const width of [128, 192, 920]) {
+    for (const a of prices) {
+      for (const b of prices) {
+        const { ticks, scale } = priceAxis([a, b], 0, width);
+        assert.equal(ticks[0], Math.min(a, b));
+        assert.equal(ticks.at(-1), Math.max(a, b));
+        if (a === b) assert.equal(scale(a), width / 2);
+        for (let i = 1; i < ticks.length; i++) assert.ok(scale(ticks[i]) - scale(ticks[i - 1]) >= 52);
+      }
+    }
+  }
+});
+
+test("direct comparisons keep only checked models and never compare a model with itself", () => {
+  const models = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  assert.deepEqual(checkedPair(models, "c", "b"), ["c", "b"]);
+  assert.deepEqual(checkedPair(models, "b", "b"), ["b", "a"]);
+  assert.deepEqual(checkedPair(models.slice(1), "a", "b"), ["c", "b"]);
+  assert.deepEqual(checkedPair(models.slice(1), "b", "a"), ["b", "c"]);
+  assert.deepEqual(checkedPair(models.slice(2), "a", "b"), ["c", ""]);
+  assert.deepEqual(checkedPair([], "a", "b"), ["", ""]);
 });
 
 test("overall accuracy and every head-to-head result agree with the individual page scores", () => {
