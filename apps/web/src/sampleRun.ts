@@ -28,13 +28,27 @@ interface SampleSummary {
   readonly models: ReadonlyArray<{ readonly id: string; readonly label: string; readonly listPricePer1k: number | null }>;
 }
 
-export const sampleCard = (summary: SampleSummary, page: SamplePage) => {
+export const sampleCard = <M extends { id: string; label: string; provider: string }>(
+  summary: { models: readonly M[] },
+  page: SamplePage,
+) => {
   const models = summary.models.filter(({ id }) => page.outputs[id] !== undefined);
   const scores = models.map(({ id }) => page.scores[id]).filter((v): v is number => typeof v === "number");
   const low = Math.min(...scores);
   const high = Math.max(...scores);
   const range = low === high ? low.toFixed(1) : `${low.toFixed(1)}–${high.toFixed(1)}`;
+  const topScores = [...new Set(scores)]
+    .sort((a, b) => b - a)
+    .slice(0, 3)
+    .map((score) => {
+      const tied = models.filter((m) => page.scores[m.id] === score).sort((a, b) => a.label.localeCompare(b.label, "en"));
+      const shown = tied.slice(0, 2);
+      const reducto = tied.find((m) => m.provider === "Reducto");
+      if (reducto && !shown.includes(reducto)) shown[1] = reducto;
+      return { score, shown, more: tied.length - shown.length };
+    });
   return {
+    topScores,
     modelCount: models.length,
     scoreRange: scores.length ? `${range} / 10` : "Not scored",
     href: `${SAMPLE_BASE}/p/${page.id}?view=all`,

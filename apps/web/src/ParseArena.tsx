@@ -1673,8 +1673,8 @@ export const ParseArena = () => {
                           Compare models on sample pages
                         </h2>
                         <p className="pa-sec-sub">
-                          Each range includes all models, regardless of the chart filters. Open one of these {samples.length}{" "}
-                          pages to see every score or compare two outputs side by side.
+                          Each page shows its three highest scores across all models, regardless of the chart filters. For ties,
+                          we show up to two names, including a Reducto model if one tied. Open a page to see every score.
                         </p>
                       </div>
                     </div>
@@ -1719,9 +1719,25 @@ export const ParseArena = () => {
                               <span>Score range</span>
                               <span>{card.scoreRange}</span>
                             </div>
+                            <div className="pa-score-list">
+                              {card.topScores.map(({ score, shown, more }) => (
+                                <div className="pa-score-row" key={score}>
+                                  <strong>{score}/10</strong>
+                                  <span>
+                                    {shown.map((model, i) => (
+                                      <span key={model.id} className="pa-tie-name">
+                                        {shortModelLabel(model)}
+                                        {i < shown.length - 1 || more > 0 ? ", " : ""}
+                                      </span>
+                                    ))}
+                                    {more > 0 && <span className="pa-tie-more">and {more} more</span>}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
                             <div className="pa-dg-sample-foot">
                               <span className="mono">{s.id}</span>
-                              <span className="pa-dg-jump-go">View {card.modelCount} models →</span>
+                              <span className="pa-dg-jump-go">View all {card.modelCount} models →</span>
                             </div>
                           </Go>
                         );

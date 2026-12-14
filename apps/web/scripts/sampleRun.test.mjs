@@ -38,11 +38,30 @@ test("each example opens all models and shows the same scores as the benchmark, 
 });
 
 test("ties, missing outputs and unscored pages never produce a spurious range", () => {
-  const data = { models: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+  const data = { models: ["a", "b", "c"].map((id) => ({ id, label: id, provider: id })) };
   const page = { id: "test", outputs: { a: {}, b: {} }, scores: { a: 8, b: 8, c: 1 } };
   assert.equal(sampleCard(data, page).modelCount, 2);
   assert.equal(sampleCard(data, page).scoreRange, "8.0 / 10");
   assert.equal(sampleCard(data, { ...page, scores: { a: null } }).scoreRange, "Not scored");
+});
+
+test("sample cards name a tied Reducto model without changing the top three distinct scores or tie counts", () => {
+  for (const page of samples) {
+    const { topScores } = sampleCard(summary, page);
+    const expected = [...new Set(Object.values(page.scores).filter(Number.isFinite))].sort((a, b) => b - a).slice(0, 3);
+    assert.deepEqual(
+      topScores.map((row) => row.score),
+      expected,
+    );
+    for (const { score, shown, more } of topScores) {
+      const tied = summary.models.filter((m) => page.scores[m.id] === score);
+      assert.equal(new Set(shown).size, Math.min(tied.length, 2));
+      assert.ok(shown.every((m) => tied.includes(m)));
+      assert.equal(more, tied.length - shown.length);
+      const isReducto = (m) => m.provider === "Reducto";
+      assert.equal(shown.some(isReducto), tied.some(isReducto));
+    }
+  }
 });
 
 test("every possible price range has legible ticks, even for close or identical prices", () => {

@@ -2385,6 +2385,31 @@
   gap: 4px;
   margin-top: auto;
 }
+.pjx .pa-score-list {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pjx .pa-score-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 6px;
+}
+.pjx .pa-score-row > span {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 3px;
+}
+.pjx .pa-tie-name {
+  overflow-wrap: anywhere;
+}
+.pjx .pa-tie-more {
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
 .pjx .pa-sample-range {
   display: flex;
   justify-content: space-between;
