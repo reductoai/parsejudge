@@ -53,19 +53,24 @@ interface DatabricksSettings {
   readonly warehouseId: string;
 }
 
+const normalizeHost = (rawHost: string) =>
+  Effect.gen(function* () {
+    const host = rawHost.replace(/\/+$/, "");
+    if (!host.startsWith("https://")) {
+      return yield* failure(ID, "DATABRICKS_HOST must use https://");
+    }
+    return host;
+  });
+
 const settingsFrom = (credentials: Credentials, configWarehouseId?: string) =>
   Effect.gen(function* () {
-    const rawHost = yield* credential(ID, credentials, "DATABRICKS_HOST");
+    const host = yield* normalizeHost(yield* credential(ID, credentials, "DATABRICKS_HOST"));
     const token = yield* credential(ID, credentials, "DATABRICKS_TOKEN");
     const rawVolumePath = yield* credential(ID, credentials, "DATABRICKS_VOLUME_PATH");
     const warehouseId =
       configWarehouseId !== undefined && configWarehouseId.length > 0
         ? configWarehouseId
         : yield* credential(ID, credentials, "DATABRICKS_WAREHOUSE_ID");
-    const host = rawHost.replace(/\/+$/, "");
-    if (!host.startsWith("https://") && !host.startsWith("http://")) {
-      return yield* failure(ID, "DATABRICKS_HOST must be an http(s) URL");
-    }
     const volumePath = rawVolumePath.replace(/\/+$/, "");
     return { host, token, volumePath, warehouseId } satisfies DatabricksSettings;
   });
@@ -218,9 +223,8 @@ export const databricks: ProviderAdapter = {
     return done(yield* parseStatementOutput(statementId, statement));
   }),
   poll: Effect.fn("databricks.poll")(function* (job, credentials) {
-    const rawHost = yield* credential(ID, credentials, "DATABRICKS_HOST");
+    const host = yield* normalizeHost(yield* credential(ID, credentials, "DATABRICKS_HOST"));
     const token = yield* credential(ID, credentials, "DATABRICKS_TOKEN");
-    const host = rawHost.replace(/\/+$/, "");
     const { statementId, stagedPath } = yield* parseJobRef(job);
     const response = yield* sendJson(
       ID,

@@ -188,4 +188,14 @@ describe("databricks", () => {
     await expect(runSubmit(fakeFetch)).rejects.toThrow("warehouse stopped");
     expect(methods).toEqual(["PUT", "POST", "DELETE"]);
   });
+
+  it("rejects non-HTTPS Databricks workspace URLs", async () => {
+    const fakeFetch = (async () => {
+      throw new Error("should not send credentials over HTTP");
+    }) as typeof globalThis.fetch;
+
+    const httpCreds = { ...CREDS, DATABRICKS_HOST: "http://dbc-test.cloud.databricks.com" };
+    await expect(runSubmit(fakeFetch, httpCreds)).rejects.toThrow("https://");
+    await expect(runPoll(fakeFetch, "stmt-1", httpCreds)).rejects.toThrow("https://");
+  });
 });
