@@ -1704,6 +1704,12 @@ svg.caret {
   min-width: 0;
   overflow-wrap: break-word;
 }
+.plain-line {
+  white-space: pre-wrap;
+}
+.plain-line-blank {
+  min-height: 1em;
+}
 .markdown p,
 .markdown ul,
 .markdown ol {

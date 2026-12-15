@@ -19,6 +19,8 @@ export interface Preset {
   readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly optIn?: boolean;
+  /** Output is plain text (not Markdown): render lines verbatim and allow Markdown punctuation in located quotes. */
+  readonly plainText?: boolean;
 }
 
 const llamaparse = (tier: string): ProviderConfig => ({ tier, version: "latest", disable_cache: true });

@@ -7,6 +7,7 @@ export interface Preset {
   readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;
   readonly default: boolean;
+  readonly plainText?: boolean;
 }
 
 export interface Interval {
@@ -103,6 +104,7 @@ export interface PageParse {
   readonly latencyMs: number | null;
   readonly queueMs: number | null;
   readonly markdown: string | null;
+  readonly plainText?: boolean;
   readonly error: string | null;
   /** Set when the parse succeeded with partial output, e.g. the provider hit its token limit. */
   readonly warning: string | null;

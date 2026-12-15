@@ -1,4 +1,4 @@
-import { decodeJson } from "@parsejudge/core";
+import { decodeJson, findPreset } from "@parsejudge/core";
 import { Effect } from "effect";
 import { marked } from "marked";
 import type { Env } from "./env.ts";
@@ -32,17 +32,30 @@ If an error is about content that is missing from the output, give no excerpts f
 
 Reply with JSON only, in this form: {"errors": [{"error": 1, "quotes": [{"text": "...", "occurrence": 1}]}]}`;
 
+const PLAIN_PROMPT = `You find where errors are in a document parser's plain-text output. You get the output and a numbered list of errors that a judge found in it.
+
+For each error, give up to ${MAX_QUOTES} excerpts that show where the error is in the output. Rules for each excerpt:
+- Copy it exactly, character for character, from the output's text. It must be one contiguous span on one line (no line breaks), at most ${MAX_LENGTH} characters.
+- Special characters like * _ | # < > and backticks are literal text here and may appear in excerpts.
+- Pick the span the error is about, for example the misread value or word with a few words around it, or the start of a duplicated sentence.
+- If the same text appears more than once in the output, set "occurrence" to say which one (1 is the first in the output). Otherwise set it to 1.
+If an error is about content that is missing from the output, give no excerpts for it.
+
+Reply with JSON only, in this form: {"errors": [{"error": 1, "quotes": [{"text": "...", "occurrence": 1}]}]}`;
+
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: "\u00a0" };
 
 /**
  * The output's text as the viewer renders it: Markdown rendered the same way, every tag turned into a break so an
- * excerpt cannot span two elements, and common entities decoded. Excerpts are matched against this.
+ * excerpt cannot span two elements, and common entities decoded. Plain-text presets skip Markdown parsing.
  */
-export const visibleText = (markdown: string): string =>
-  marked
-    .parse(markdown, { async: false })
-    .replace(/<[^>]*>/g, "\u0000")
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name] ?? "");
+export const visibleText = (markdown: string, plainText = false): string =>
+  plainText
+    ? markdown.replace(/\r\n?/g, "\n")
+    : marked
+        .parse(markdown, { async: false })
+        .replace(/<[^>]*>/g, "\u0000")
+        .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name] ?? "");
 
 const occurrences = (text: string, quote: string): Array<number> => {
   const at: Array<number> = [];
@@ -51,7 +64,7 @@ const occurrences = (text: string, quote: string): Array<number> => {
 };
 
 /** Checks one error's excerpts. Returns the problems to send back to the model; empty means every excerpt is usable. */
-export const checkQuotes = (text: string, quotes: ReadonlyArray<Quote>): Array<string> => {
+export const checkQuotes = (text: string, quotes: ReadonlyArray<Quote>, plainText = false): Array<string> => {
   const problems: Array<string> = [];
   if (quotes.length > MAX_QUOTES) problems.push(`give at most ${MAX_QUOTES} excerpts`);
   for (const quote of quotes) {
@@ -59,8 +72,9 @@ export const checkQuotes = (text: string, quotes: ReadonlyArray<Quote>): Array<s
     const label = JSON.stringify(q);
     if (q.trim() === "") problems.push("an excerpt is empty");
     else if (q.length > MAX_LENGTH) problems.push(`${label} is longer than ${MAX_LENGTH} characters`);
-    else if (/[\n*_|#<>`]/.test(q)) problems.push(`${label} contains a line break or Markdown/HTML syntax`);
-    else {
+    else if (plainText ? q.includes("\n") : /[\n*_|#<>`]/.test(q)) {
+      problems.push(plainText ? `${label} contains a line break` : `${label} contains a line break or Markdown/HTML syntax`);
+    } else {
       const at = occurrences(text, q);
       if (at.length === 0)
         problems.push(`${label} is not in the output's text exactly as written, or it crosses a link or formatting`);
@@ -126,12 +140,19 @@ const ask = (env: Env, messages: ReadonlyArray<Message>, where: Where) => {
  * Finds the excerpts of the output each judge error is about. The model's excerpts are checked against the output, and
  * the problems go back to it until every error has excerpts that match one place, or the rounds run out.
  */
-export const locate = Effect.fn("locate")(function* (env: Env, markdown: string, flags: ReadonlyArray<Flag>, where: Where = {}) {
-  const text = visibleText(markdown);
+export const locate = Effect.fn("locate")(function* (
+  env: Env,
+  markdown: string,
+  flags: ReadonlyArray<Flag>,
+  where: Where = {},
+  options: { readonly plainText?: boolean } = {},
+) {
+  const plainText = options.plainText === true;
+  const text = visibleText(markdown, plainText);
   const located: Array<Array<Quote> | undefined> = flags.map(() => undefined);
   const list = flags.map((f, i) => `${i + 1}. ${f.severity} ${f.category}: ${f.description}`).join("\n");
   const messages: Array<Message> = [
-    { role: "system", content: PROMPT },
+    { role: "system", content: plainText ? PLAIN_PROMPT : PROMPT },
     { role: "user", content: `Output:\n<output>\n${markdown}\n</output>\n\nErrors:\n${list}` },
   ];
   let last = new Map<number, Array<Quote>>();
@@ -148,7 +169,7 @@ export const locate = Effect.fn("locate")(function* (env: Env, markdown: string,
     for (const [i, done] of located.entries()) {
       if (done !== undefined) continue;
       const quotes = last.get(i + 1);
-      const problems = quotes === undefined ? ["missing from your reply"] : checkQuotes(text, quotes);
+      const problems = quotes === undefined ? ["missing from your reply"] : checkQuotes(text, quotes, plainText);
       if (problems.length === 0) located[i] = quotes;
       else feedback.push(`Error ${i + 1}:\n- ${problems.join("\n- ")}`);
     }
@@ -159,7 +180,9 @@ export const locate = Effect.fn("locate")(function* (env: Env, markdown: string,
       });
     }
   }
-  return located.map((quotes, i) => quotes ?? (last.get(i + 1) ?? []).filter((q) => checkQuotes(text, [q]).length === 0));
+  return located.map(
+    (quotes, i) => quotes ?? (last.get(i + 1) ?? []).filter((q) => checkQuotes(text, [q], plainText).length === 0),
+  );
 });
 
 /** Locates the errors of one judged parse and stores them. Fails on a model or HTTP error so the workflow step retries. */
@@ -174,7 +197,8 @@ export const writeLocations = Effect.fn("writeLocations")(function* (env: Env, r
   const object = yield* Effect.promise(() => env.BLOBS.get(markdownKey(runId, pageId, presetId)));
   if (object === null) return;
   const markdown = yield* Effect.promise(() => object.text());
-  const quotes = yield* locate(env, markdown, flags, { runId, pageId });
+  const plainText = findPreset(presetId)?.plainText === true;
+  const quotes = yield* locate(env, markdown, flags, { runId, pageId }, { plainText });
   yield* Effect.promise(() =>
     env.DB.prepare("INSERT OR REPLACE INTO page_locations (run_id, page_id, preset_id, quotes) VALUES (?, ?, ?, ?)")
       .bind(runId, pageId, presetId, JSON.stringify(quotes))
