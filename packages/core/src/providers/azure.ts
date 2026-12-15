@@ -24,6 +24,7 @@ export const azure: ProviderAdapter = {
     const url = new URL(`${endpoint.replace(/\/+$/, "")}/documentintelligence/documentModels/${modelId}:analyze`);
     url.searchParams.set("api-version", API_VERSION);
     url.searchParams.set("outputContentFormat", "markdown");
+    url.searchParams.set("stringIndexType", "utf16CodeUnit");
     if (features.length > 0) url.searchParams.set("features", features);
     // Send the bytes: with urlSource, Azure sometimes fails its own download and answers 400 InvalidContent.
     const bytes = yield* page.image;

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Effect, Exit, Layer, Option } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { describe, expect, it } from "vitest";
+import { extractLayoutBlocks } from "../src/layout.ts";
 import type { Credentials, PageInput } from "../src/provider.ts";
 import { adapterFor, PROVIDERS } from "../src/providers/index.ts";
 
@@ -84,6 +85,44 @@ describe("provider adapters", () => {
     expect(Option.getOrThrow(exit.value).markdown).toMatch(
       /^MONETARY POLICY REPORT: JULY 2024 47\n\n## \*\*Developments in the Federal Reserve/,
     );
+  });
+
+  it("request both markdown and items from LlamaParse and preserve item boxes in raw output", async () => {
+    let seenUrl = "";
+    const body = {
+      job: { status: "COMPLETED" },
+      markdown: { pages: [{ page_number: 1, header: "HDR", markdown: "# Heading", footer: "FTR" }] },
+      items: {
+        pages: [
+          {
+            page_width: 1000,
+            page_height: 1000,
+            items: [{ type: "heading", md: "# Heading", bBox: { x: 100, y: 100, w: 400, h: 50 } }],
+          },
+        ],
+      },
+    };
+    const pollFn = PROVIDERS.llamaparse.poll;
+    if (pollFn === undefined) throw new Error("llamaparse cannot poll");
+    const exit = await Effect.runPromiseExit(
+      pollFn("job-42", credentials).pipe(
+        Effect.provide(FetchHttpClient.layer),
+        Effect.provide(
+          Layer.succeed(FetchHttpClient.Fetch, (async (input: RequestInfo | URL) => {
+            seenUrl = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+            return new Response(JSON.stringify(body), { status: 200 });
+          }) as unknown as typeof globalThis.fetch),
+        ),
+      ),
+    );
+    if (Exit.isFailure(exit)) throw new Error(String(exit.cause));
+    const url = new URL(seenUrl);
+    expect(url.searchParams.getAll("expand")).toEqual(["markdown", "items"]);
+    const out = Option.getOrThrow(exit.value);
+    expect(out.markdown).toBe("HDR\n\n# Heading\n\nFTR");
+    const blocks = extractLayoutBlocks("llamaparse", out.raw);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.bbox).toEqual({ left: 0.1, top: 0.1, width: 0.4, height: 0.05 });
   });
 
   it("decode a completed Reducto job", async () => {

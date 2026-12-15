@@ -3,8 +3,10 @@ import {
   DEFAULT_PRESET_IDS,
   decodeJson,
   ErrorCategory,
+  extractLayoutBlocks,
   findPreset,
   JUDGE_VERSION,
+  LayoutBlock,
   PRESETS,
   sniffFormat,
   splitPages,
@@ -19,7 +21,7 @@ import { encryptCredentials } from "./credentials.ts";
 import { deleteRun, deleteUser } from "./deletion.ts";
 import type { Env } from "./env.ts";
 import { INTERNAL_HEADER, internalUser } from "./internal.ts";
-import { documentKey, markdownKey, pageId as pageIdOf, pagePdfKey, pagePngKey, sourceKey } from "./keys.ts";
+import { documentKey, markdownKey, pageId as pageIdOf, pagePdfKey, pagePngKey, rawKey, sourceKey } from "./keys.ts";
 import { continueRun, reconcileRun } from "./run.ts";
 import { SPLIT_IN_WORKER_MAX_BYTES, splitInContainer } from "./splitter.ts";
 import { generateTitle } from "./title.ts";
@@ -203,6 +205,7 @@ const PageDetail = Schema.Struct({
       latencyMs: Schema.NullOr(Schema.Number),
       queueMs: Schema.NullOr(Schema.Number),
       markdown: Schema.NullOr(Schema.String),
+      blocks: Schema.Array(LayoutBlock),
       error: Schema.NullOr(Schema.String),
       warning: Schema.NullOr(Schema.String),
       score: Schema.NullOr(Schema.Number),
@@ -1122,14 +1125,26 @@ const RunsLive = HttpApiBuilder.group(Api, "runs", (handlers) =>
               query(() => cf.BLOBS.get(markdownKey(params.runId, params.pageId, row.preset_id))).pipe(
                 Effect.flatMap((object) => (object === null ? Effect.succeed(null) : query(() => object.text()))),
               ),
+              query(() => cf.BLOBS.get(rawKey(params.runId, params.pageId, row.preset_id))).pipe(
+                Effect.flatMap((object) => (object === null ? Effect.succeed(null) : query(() => object.text()))),
+                Effect.flatMap((text) =>
+                  text === null
+                    ? Effect.succeed([])
+                    : decodeJson(text).pipe(
+                        Effect.map((raw) => extractLayoutBlocks(findPreset(row.preset_id)?.provider ?? row.preset_id, raw)),
+                        Effect.catch(() => Effect.succeed([])),
+                      ),
+                ),
+              ),
               withQuotes(row.errors, row.quotes),
             ]).pipe(
-              Effect.map(([markdown, errors]) => ({
+              Effect.map(([markdown, blocks, errors]) => ({
                 presetId: row.preset_id,
                 status: row.status,
                 latencyMs: row.latency_ms,
                 queueMs: row.queue_ms,
                 markdown,
+                blocks,
                 error: row.error,
                 warning: row.warning,
                 score: row.score,

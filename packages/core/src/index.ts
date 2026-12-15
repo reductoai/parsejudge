@@ -3,6 +3,7 @@ export * from "./domain.ts";
 export * from "./errors.ts";
 export * from "./json.ts";
 export * from "./judge.ts";
+export * from "./layout.ts";
 export * from "./openai.ts";
 export * from "./pdf.ts";
 export type { Plugin } from "./plugin.ts";

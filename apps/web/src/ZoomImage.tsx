@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { LayoutBox } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
 
 const MIN_ZOOM = 0.5;
@@ -84,20 +85,44 @@ export const useZoom = () => {
     el.scrollTop = p.y * p.ratio - p.at.y;
   }, [zoom]);
 
-  return useMemo(() => ({ viewport, zoom, zoomRef, setZoom }), [zoom, setZoom]);
+  const stage = useRef<HTMLDivElement>(null);
+
+  const scrollToBox = useCallback((box: LayoutBox) => {
+    const el = viewport.current;
+    const st = stage.current;
+    if (el === null || st === null) return;
+    const stageWidth = st.offsetWidth;
+    const stageHeight = st.offsetHeight;
+    if (stageWidth <= 0 || stageHeight <= 0) return;
+    const stageRect = st.getBoundingClientRect();
+    const viewportRect = el.getBoundingClientRect();
+    const centerX = el.scrollLeft + stageRect.left - viewportRect.left - el.clientLeft + (box.left + box.width / 2) * stageWidth;
+    const centerY = el.scrollTop + stageRect.top - viewportRect.top - el.clientTop + (box.top + box.height / 2) * stageHeight;
+    el.scrollTo({
+      left: Math.max(0, centerX - el.clientWidth / 2),
+      top: Math.max(0, centerY - el.clientHeight / 2),
+      behavior: "smooth",
+    });
+  }, []);
+
+  return useMemo(() => ({ viewport, stage, zoom, zoomRef, setZoom, scrollToBox }), [zoom, setZoom, scrollToBox]);
 };
 
 /** An image in a scrollable viewport: zoom from the controls or by pinching, drag to pan. */
 export const ZoomImage = ({
   src,
   alt,
-  state: { viewport, zoom, zoomRef, setZoom },
+  state: { viewport, stage, zoom, zoomRef, setZoom },
+  overlay,
+  onBackgroundClick,
 }: {
   readonly src: string;
   readonly alt: string;
   readonly state: ReturnType<typeof useZoom>;
+  readonly overlay?: ReactNode;
+  readonly onBackgroundClick?: () => void;
 }) => {
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean; pointerId: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const pannable = zoom > 1;
 
@@ -128,17 +153,29 @@ export const ZoomImage = ({
       onPointerDown={(e) => {
         const el = viewport.current;
         if (!pannable || el === null || e.pointerType !== "mouse" || e.button !== 0) return;
-        e.preventDefault();
-        el.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
-        setDragging(true);
+        drag.current = {
+          x: e.clientX,
+          y: e.clientY,
+          left: el.scrollLeft,
+          top: el.scrollTop,
+          moved: false,
+          pointerId: e.pointerId,
+        };
       }}
       onPointerMove={(e) => {
         const el = viewport.current;
         const d = drag.current;
         if (el === null || d === null) return;
-        el.scrollLeft = d.left - (e.clientX - d.x);
-        el.scrollTop = d.top - (e.clientY - d.y);
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        if (!d.moved) {
+          if (Math.hypot(dx, dy) < 4) return;
+          d.moved = true;
+          el.setPointerCapture(d.pointerId);
+          setDragging(true);
+        }
+        el.scrollLeft = d.left - dx;
+        el.scrollTop = d.top - dy;
       }}
       onPointerUp={() => {
         drag.current = null;
@@ -149,7 +186,12 @@ export const ZoomImage = ({
         setDragging(false);
       }}
     >
-      <img src={src} alt={alt} draggable={false} style={{ width: `${zoom * 100}%` }} />
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: clicking empty image area clears box selection. */}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: keyboard users deselect via Escape or pressing the selected box button. */}
+      <div ref={stage} className="zoom-stage" style={{ width: `${zoom * 100}%` }} onClick={() => onBackgroundClick?.()}>
+        <img src={src} alt={alt} draggable={false} />
+        {overlay}
+      </div>
     </div>
   );
 };
