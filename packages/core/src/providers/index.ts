@@ -4,6 +4,7 @@ import type { ProviderId } from "../domain.ts";
 import { failure, type ProviderAdapter } from "../provider.ts";
 import { azure } from "./azure.ts";
 import { cohere } from "./cohere.ts";
+import { databricks } from "./databricks.ts";
 import { datalab } from "./datalab.ts";
 import { extend } from "./extend.ts";
 import { google } from "./google.ts";
@@ -26,6 +27,7 @@ const BUILTIN: Readonly<Record<ProviderId, ProviderAdapter>> = {
   pulse,
   cohere,
   nutrient,
+  databricks,
 };
 
 export const PROVIDERS: typeof BUILTIN & Readonly<Record<string, ProviderAdapter>> = {

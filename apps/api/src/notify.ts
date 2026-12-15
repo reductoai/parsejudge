@@ -34,6 +34,7 @@ const PROVIDER_NAMES: Readonly<Record<string, string>> = {
   pulse: "Pulse",
   cohere: "Cohere",
   nutrient: "Nutrient",
+  databricks: "Databricks",
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

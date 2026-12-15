@@ -309,6 +309,15 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     listPriceUsdPerPage: 0.0015,
     hosted: false,
   },
+  {
+    id: "databricks_ai_parse_v2",
+    provider: "databricks",
+    label: "Databricks AI Parse v2",
+    mode: "v2.0",
+    config: { options: { version: "2.0", descriptionElementTypes: "figure" } },
+    listPriceUsdPerPage: 0.0044,
+    hosted: false,
+  },
 ];
 
 export const PRESETS: ReadonlyArray<Preset> = [...BUILTIN_PRESETS, ...plugins.flatMap((plugin) => plugin.presets)];

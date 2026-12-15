@@ -12,6 +12,7 @@ export const ProviderId = Schema.Literals([
   "pulse",
   "cohere",
   "nutrient",
+  "databricks",
 ]);
 export type ProviderId = typeof ProviderId.Type;
 

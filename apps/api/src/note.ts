@@ -24,6 +24,7 @@ const SHORT_NAMES: Record<string, string> = {
   pulse: "Pulse",
   cohere: "Cohere",
   nutrient: "Nutrient",
+  databricks: "Databricks",
 };
 
 type Row = { preset_id: string; status: string; error: string | null; score: number | null; errors: string | null };

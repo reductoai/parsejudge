@@ -3034,12 +3034,16 @@
 .pjx .fb-menu.pv-key-menu {
   width: 300px;
   max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
   padding: 12px;
-  overflow: visible;
+  overflow-y: auto;
   animation: popIn var(--dur-pop) var(--ease-out);
 }
 .pjx .pv-key-menu .field-label {
   margin-bottom: 6px;
+}
+.pjx .pv-key-menu .pv-key-field + .pv-key-field {
+  margin-top: 8px;
 }
 .pjx .pv-key-menu .pv-key-note {
   margin-top: 6px;

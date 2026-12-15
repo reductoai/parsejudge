@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, auth, currentUser, DRAFT_KEY, type Draft, type Preset, type RunListItem } from "./api.ts";
 import { Icon } from "./ax/Icon.tsx";
 import { Go, Shell, SiteBar, SiteFoot } from "./Nav.tsx";
-import { BYOK_KEY, providerName, providerRank, shortName } from "./names.ts";
+import { byokFields, providerName, providerRank, shortName } from "./names.ts";
 import { ProviderMark, SUPPORTED_PROVIDERS } from "./ProviderMark.tsx";
 import { navigate } from "./router.ts";
 import { SignIn } from "./SignIn.tsx";
@@ -222,18 +222,23 @@ const runDate = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month
 const KeyMenu = ({
   provider,
   anchor,
+  initial,
   onSave,
   onClose,
   zdr,
 }: {
   readonly provider: string;
   readonly anchor: HTMLElement;
+  readonly initial?: Readonly<Record<string, string>> | undefined;
   readonly zdr: boolean;
-  readonly onSave: (key: string) => void;
+  readonly onSave: (creds: Record<string, string>) => void;
   readonly onClose: () => void;
 }) => {
+  const fields = byokFields(provider);
   const menu = useRef<HTMLDivElement>(null);
-  const [value, setValue] = useState("");
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((field) => [field.key, initial?.[field.key] ?? ""])),
+  );
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
   useEffect(() => {
     const el = menu.current;
@@ -261,29 +266,44 @@ const KeyMenu = ({
       document.querySelector(".content-pane")?.removeEventListener("scroll", scroll);
     };
   }, [onClose]);
-  const save = () => value.trim() && onSave(value.trim());
+  const ready = fields.every((field) => field.optional || (values[field.key] ?? "").trim().length > 0);
+  const save = () => {
+    if (!ready) return;
+    onSave(
+      Object.fromEntries(
+        fields.flatMap((field) => {
+          const trimmed = (values[field.key] ?? "").trim();
+          return trimmed.length > 0 ? [[field.key, trimmed]] : [];
+        }),
+      ),
+    );
+  };
   return (
     <div ref={menu} className="fb-menu pv-key-menu" style={at ? { left: at.left, top: at.top } : { left: -9999, top: 0 }}>
-      <label className="field-label" htmlFor="keyIn">
-        {providerName(provider)} API key
-      </label>
-      <input
-        className="set-name-input"
-        id="keyIn"
-        type="password"
-        autoComplete="off"
-        placeholder="Paste key"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && save()}
-      />
+      {fields.map((field) => (
+        <div className="pv-key-field" key={field.key}>
+          <label className="field-label" htmlFor={`keyIn-${field.key}`}>
+            {field.label}
+          </label>
+          <input
+            className="set-name-input"
+            id={`keyIn-${field.key}`}
+            type={field.secret ? "password" : "text"}
+            autoComplete="off"
+            placeholder={field.placeholder}
+            value={values[field.key] ?? ""}
+            onChange={(e) => setValues((current) => ({ ...current, [field.key]: e.target.value }))}
+            onKeyDown={(e) => e.key === "Enter" && save()}
+          />
+        </div>
+      ))}
       <div className="pv-key-note">Encrypted. Deleted when the run ends.</div>
       {zdr && <div className="pv-key-note">ZDR may not apply depending on your terms with this provider.</div>}
       <div className="pv-key-acts">
         <button className="btn" type="button" onClick={onClose}>
           <span className="btn-label">Cancel</span>
         </button>
-        <button className="btn primary" type="button" disabled={!value.trim()} onClick={save}>
+        <button className="btn primary" type="button" disabled={!ready} onClick={save}>
           <span className="btn-label">Save</span>
         </button>
       </div>
@@ -476,7 +496,7 @@ const PreviousRuns = ({ presets }: { readonly presets: ReadonlyArray<Preset> }) 
 export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const [presets, setPresets] = useState<ReadonlyArray<Preset>>([]);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [keys, setKeys] = useState<Record<string, string>>({});
+  const [keys, setKeys] = useState<Record<string, Record<string, string>>>({});
   const [uploads, setUploads] = useState<ReadonlyArray<Upload>>([]);
   const [filesOpen, setFilesOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -636,7 +656,9 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const failed = uploads.filter((u) => u.error !== undefined).length;
   const pages = uploads.reduce((n, u) => n + (u.error === undefined ? (u.pageCount ?? u.localPages ?? 0) : 0), 0);
   const chosen = presets.filter((p) => selected.has(p.id));
-  const missingKey = chosen.some((p) => !p.hosted && !keys[p.provider]);
+  const hasCreds = (provider: string) =>
+    byokFields(provider).every((field) => field.optional || Boolean(keys[provider]?.[field.key]));
+  const missingKey = chosen.some((p) => !p.hosted && !hasCreds(p.provider));
   const overLimit = pages > MAX_PAGES_PER_RUN;
   const namesKey = uploads
     .filter((u) => u.error === undefined)
@@ -666,10 +688,7 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
     setError(null);
     try {
       const credentials = Object.fromEntries(
-        [...new Set(chosen.filter((p) => !p.hosted).map((p) => p.provider))].map((provider) => [
-          provider,
-          { [BYOK_KEY[provider] ?? "API_KEY"]: keys[provider] ?? "" },
-        ]),
+        [...new Set(chosen.filter((p) => !p.hosted).map((p) => p.provider))].map((provider) => [provider, keys[provider] ?? {}]),
       );
       const { shareId } = await api.createRun({
         documentIds: ready.flatMap((u) => (u.documentId ? [u.documentId] : [])),
@@ -693,12 +712,12 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       presets={ps}
       selected={selected}
       setSelected={choose}
-      hasKey={Boolean(keys[provider])}
+      hasKey={hasCreds(provider)}
       askKey={askKey}
     />
   );
   const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
-  const keyless = chosen.find((p) => !p.hosted && !keys[p.provider]);
+  const keyless = chosen.find((p) => !p.hosted && !hasCreds(p.provider));
   /* why Start is grey, or what the run holds once it can start */
   const status =
     reading > 0
@@ -1118,12 +1137,14 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
       </div>
       {keyMenu && (
         <KeyMenu
+          key={keyMenu.provider}
           provider={keyMenu.provider}
           anchor={keyMenu.anchor}
+          initial={keys[keyMenu.provider]}
           zdr={zdr}
           onClose={() => setKeyMenu(null)}
-          onSave={(key) => {
-            setKeys((k) => ({ ...k, [keyMenu.provider]: key }));
+          onSave={(creds) => {
+            setKeys((k) => ({ ...k, [keyMenu.provider]: creds }));
             keyMenu.then();
             setKeyMenu(null);
           }}
