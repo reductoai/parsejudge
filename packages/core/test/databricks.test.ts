@@ -226,4 +226,53 @@ describe("databricks", () => {
     expect(urls[0]).toContain("/api/2.0/fs/files/Volumes/cat/sch/dir%231/sub%3F2/parsejudge/");
     expect(urls[2]).toContain("/api/2.0/fs/files/Volumes/cat/sch/dir%231/sub%3F2/parsejudge/");
   });
+
+  it("auto-discovers a SQL warehouse when DATABRICKS_WAREHOUSE_ID is omitted", async () => {
+    let submittedWarehouse = "";
+    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url.endsWith("/api/2.0/sql/warehouses")) {
+        return new Response(
+          JSON.stringify({
+            warehouses: [
+              { id: "wh-stopped-classic", state: "STOPPED", warehouse_type: "CLASSIC" },
+              { id: "wh-running-pro", state: "RUNNING", warehouse_type: "PRO" },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (method === "PUT" || method === "DELETE") return new Response(null, { status: 204 });
+      if (method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { warehouse_id?: string };
+        submittedWarehouse = body.warehouse_id ?? "";
+        return new Response(
+          JSON.stringify({
+            statement_id: "stmt-auto",
+            status: { state: "SUCCEEDED" },
+            result: { data_array: [[JSON.stringify({ document: { elements: [{ type: "text", content: "auto" }] } })]] },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      throw new Error(`Unexpected ${method} ${url}`);
+    }) as typeof globalThis.fetch;
+
+    const { DATABRICKS_WAREHOUSE_ID: _, ...threeFieldCreds } = CREDS;
+    const result = await runSubmit(fakeFetch, threeFieldCreds);
+    expect(result._tag).toBe("Done");
+    expect(submittedWarehouse).toBe("wh-running-pro");
+  });
+
+  it("fails clearly when DATABRICKS_WAREHOUSE_ID is omitted and the workspace has no warehouses", async () => {
+    const fakeFetch = (async () =>
+      new Response(JSON.stringify({ warehouses: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })) as typeof globalThis.fetch;
+
+    const { DATABRICKS_WAREHOUSE_ID: _, ...threeFieldCreds } = CREDS;
+    await expect(runSubmit(fakeFetch, threeFieldCreds)).rejects.toThrow("no SQL warehouse");
+  });
 });

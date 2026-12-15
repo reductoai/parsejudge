@@ -37,6 +37,7 @@ export interface ByokField {
   readonly label: string;
   readonly placeholder: string;
   readonly secret?: boolean;
+  readonly optional?: boolean;
 }
 
 export const BYOK_FIELDS: Readonly<Record<string, ReadonlyArray<ByokField>>> = {
@@ -48,7 +49,12 @@ export const BYOK_FIELDS: Readonly<Record<string, ReadonlyArray<ByokField>>> = {
       label: "Unity Catalog volume path",
       placeholder: "/Volumes/catalog/schema/volume",
     },
-    { key: "DATABRICKS_WAREHOUSE_ID", label: "SQL warehouse ID", placeholder: "70b4f763a355bdef" },
+    {
+      key: "DATABRICKS_WAREHOUSE_ID",
+      label: "SQL warehouse ID (optional)",
+      placeholder: "Auto-detected if blank",
+      optional: true,
+    },
   ],
 };
 

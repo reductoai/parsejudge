@@ -266,10 +266,17 @@ const KeyMenu = ({
       document.querySelector(".content-pane")?.removeEventListener("scroll", scroll);
     };
   }, [onClose]);
-  const ready = fields.every((field) => (values[field.key] ?? "").trim().length > 0);
+  const ready = fields.every((field) => field.optional || (values[field.key] ?? "").trim().length > 0);
   const save = () => {
     if (!ready) return;
-    onSave(Object.fromEntries(fields.map((field) => [field.key, (values[field.key] ?? "").trim()])));
+    onSave(
+      Object.fromEntries(
+        fields.flatMap((field) => {
+          const trimmed = (values[field.key] ?? "").trim();
+          return trimmed.length > 0 ? [[field.key, trimmed]] : [];
+        }),
+      ),
+    );
   };
   return (
     <div ref={menu} className="fb-menu pv-key-menu" style={at ? { left: at.left, top: at.top } : { left: -9999, top: 0 }}>
@@ -649,7 +656,8 @@ export const Landing = ({ zdr }: { readonly zdr: boolean }) => {
   const failed = uploads.filter((u) => u.error !== undefined).length;
   const pages = uploads.reduce((n, u) => n + (u.error === undefined ? (u.pageCount ?? u.localPages ?? 0) : 0), 0);
   const chosen = presets.filter((p) => selected.has(p.id));
-  const hasCreds = (provider: string) => byokFields(provider).every((field) => Boolean(keys[provider]?.[field.key]));
+  const hasCreds = (provider: string) =>
+    byokFields(provider).every((field) => field.optional || Boolean(keys[provider]?.[field.key]));
   const missingKey = chosen.some((p) => !p.hosted && !hasCreds(p.provider));
   const overLimit = pages > MAX_PAGES_PER_RUN;
   const namesKey = uploads

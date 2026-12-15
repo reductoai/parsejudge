@@ -41,6 +41,17 @@ const StatementResponse = Schema.Struct({
   result: Schema.optional(Schema.NullOr(StatementResult)),
 });
 
+const Warehouse = Schema.Struct({
+  id: Schema.optional(Schema.String),
+  state: Schema.optional(Schema.String),
+  warehouse_type: Schema.optional(Schema.String),
+  enable_serverless_compute: Schema.optional(Schema.Boolean),
+});
+
+const WarehousesResponse = Schema.Struct({
+  warehouses: Schema.optional(Schema.Array(Warehouse)),
+});
+
 const JobRef = Schema.Struct({
   statementId: Schema.String,
   stagedPath: Schema.String,
@@ -62,15 +73,40 @@ const normalizeHost = (rawHost: string) =>
     return host;
   });
 
+const pickWarehouseId = (warehouses: ReadonlyArray<typeof Warehouse.Type>): string | undefined => {
+  const valid = warehouses.filter((w): w is typeof Warehouse.Type & { readonly id: string } => Boolean(w.id));
+  const isPreferred = (w: typeof Warehouse.Type) =>
+    w.enable_serverless_compute === true || w.warehouse_type?.toUpperCase() === "PRO";
+  const isRunning = (w: typeof Warehouse.Type) => w.state?.toUpperCase() === "RUNNING";
+  return (
+    valid.find((w) => isRunning(w) && isPreferred(w))?.id ??
+    valid.find(isRunning)?.id ??
+    valid.find(isPreferred)?.id ??
+    valid[0]?.id
+  );
+};
+
+const discoverWarehouseId = (host: string, token: string) =>
+  Effect.gen(function* () {
+    const response = yield* sendJson(
+      ID,
+      HttpClientRequest.get(`${host}/api/2.0/sql/warehouses`).pipe(HttpClientRequest.bearerToken(token)),
+    );
+    const body = yield* decodeBody(ID, WarehousesResponse, response.body);
+    const id = pickWarehouseId(body.warehouses ?? []);
+    if (id === undefined) {
+      return yield* failure(ID, "no SQL warehouse in the Databricks workspace; set DATABRICKS_WAREHOUSE_ID");
+    }
+    return id;
+  });
+
 const settingsFrom = (credentials: Credentials, configWarehouseId?: string) =>
   Effect.gen(function* () {
     const host = yield* normalizeHost(yield* credential(ID, credentials, "DATABRICKS_HOST"));
     const token = yield* credential(ID, credentials, "DATABRICKS_TOKEN");
     const rawVolumePath = yield* credential(ID, credentials, "DATABRICKS_VOLUME_PATH");
-    const warehouseId =
-      configWarehouseId !== undefined && configWarehouseId.length > 0
-        ? configWarehouseId
-        : yield* credential(ID, credentials, "DATABRICKS_WAREHOUSE_ID");
+    const configured = configWarehouseId?.trim() || credentials.DATABRICKS_WAREHOUSE_ID?.trim();
+    const warehouseId = configured && configured.length > 0 ? configured : yield* discoverWarehouseId(host, token);
     const volumePath = rawVolumePath.replace(/\/+$/, "");
     return { host, token, volumePath, warehouseId } satisfies DatabricksSettings;
   });
@@ -188,7 +224,7 @@ const parseJobRef = (job: string) =>
  */
 export const databricks: ProviderAdapter = {
   id: ID,
-  credentialKeys: ["DATABRICKS_HOST", "DATABRICKS_TOKEN", "DATABRICKS_VOLUME_PATH", "DATABRICKS_WAREHOUSE_ID"],
+  credentialKeys: ["DATABRICKS_HOST", "DATABRICKS_TOKEN", "DATABRICKS_VOLUME_PATH"],
   maxConcurrency: 8,
   submit: Effect.fn("databricks.submit")(function* (page, config, credentials) {
     const settings = yield* settingsFrom(credentials, string(config.warehouseId));
