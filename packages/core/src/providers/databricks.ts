@@ -86,11 +86,13 @@ const readOptions = (config: Readonly<Record<string, unknown>>): Readonly<Record
 
 export const sqlLiteral = (value: string): string => value.replaceAll("\\", "\\\\").replaceAll("'", "\\'");
 
+const globLiteral = (value: string): string => value.replace(/[\\*?[\]{}]/g, "\\$&");
+
 export const databricksStatement = (volumeFile: string, options: Readonly<Record<string, string>>): string => {
   const entries = Object.entries(options).sort(([a], [b]) => a.localeCompare(b));
   const pairs = entries.map(([key, value]) => `'${sqlLiteral(key)}', '${sqlLiteral(value)}'`).join(", ");
   const call = pairs.length > 0 ? `ai_parse_document(content, map(${pairs}))` : "ai_parse_document(content)";
-  return `SELECT to_json(${call}) AS parsed FROM read_files('${sqlLiteral(volumeFile)}', format => 'binaryFile')`;
+  return `SELECT to_json(${call}) AS parsed FROM read_files('${sqlLiteral(globLiteral(volumeFile))}', format => 'binaryFile')`;
 };
 
 const NAMED_ENTITIES: Readonly<Record<string, string>> = {

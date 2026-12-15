@@ -41,6 +41,9 @@ describe("databricks", () => {
     expect(databricksStatement("/Volumes/w/d/p.png", {})).toBe(
       "SELECT to_json(ai_parse_document(content)) AS parsed FROM read_files('/Volumes/w/d/p.png', format => 'binaryFile')",
     );
+    expect(databricksStatement("/Volumes/w/d/Batch[1]/p.png", {})).toBe(
+      "SELECT to_json(ai_parse_document(content)) AS parsed FROM read_files('/Volumes/w/d/Batch\\\\[1\\\\]/p.png', format => 'binaryFile')",
+    );
   });
 
   it("formats ai_parse_document v2.0 elements into markdown", () => {
