@@ -3041,6 +3041,9 @@
 .pjx .pv-key-menu .field-label {
   margin-bottom: 6px;
 }
+.pjx .pv-key-menu .pv-key-field + .pv-key-field {
+  margin-top: 8px;
+}
 .pjx .pv-key-menu .pv-key-note {
   margin-top: 6px;
   font-size: 11.5px;

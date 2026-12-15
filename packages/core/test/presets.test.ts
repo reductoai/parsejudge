@@ -7,4 +7,15 @@ describe("presets", () => {
     expect(DEFAULT_PRESET_IDS).not.toContain("google_layout_parser");
     expect(DEFAULT_PRESET_IDS).toContain("aws_textract");
   });
+
+  it("registers Databricks AI Parse v2 as a non-default BYOK preset", () => {
+    expect(findPreset("databricks_ai_parse_v2")).toMatchObject({
+      provider: "databricks",
+      label: "Databricks AI Parse v2",
+      mode: "v2.0",
+      listPriceUsdPerPage: 0.0044,
+      hosted: false,
+    });
+    expect(DEFAULT_PRESET_IDS).not.toContain("databricks_ai_parse_v2");
+  });
 });

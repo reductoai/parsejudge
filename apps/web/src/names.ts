@@ -10,6 +10,7 @@ export const PROVIDER_NAMES: Record<string, string> = {
   pulse: "Pulse",
   cohere: "Cohere",
   nutrient: "Nutrient",
+  databricks: "Databricks",
 };
 
 export const SHORT_NAMES: Record<string, string> = {
@@ -31,6 +32,36 @@ export const BYOK_KEY: Record<string, string> = {
   nutrient: "NUTRIENT_API_KEY",
 };
 
+export interface ByokField {
+  readonly key: string;
+  readonly label: string;
+  readonly placeholder: string;
+  readonly secret?: boolean;
+}
+
+export const BYOK_FIELDS: Readonly<Record<string, ReadonlyArray<ByokField>>> = {
+  databricks: [
+    { key: "DATABRICKS_HOST", label: "Workspace URL", placeholder: "https://adb-....azuredatabricks.net" },
+    { key: "DATABRICKS_TOKEN", label: "Access token", placeholder: "dapi...", secret: true },
+    {
+      key: "DATABRICKS_VOLUME_PATH",
+      label: "Unity Catalog volume path",
+      placeholder: "/Volumes/catalog/schema/volume",
+    },
+    { key: "DATABRICKS_WAREHOUSE_ID", label: "SQL warehouse ID", placeholder: "70b4f763a355bdef" },
+  ],
+};
+
+export const byokFields = (provider: string): ReadonlyArray<ByokField> =>
+  BYOK_FIELDS[provider] ?? [
+    {
+      key: BYOK_KEY[provider] ?? "API_KEY",
+      label: `${providerName(provider)} API key`,
+      placeholder: "Paste key",
+      secret: true,
+    },
+  ];
+
 /** `bedrock_data_automation` -> `Bedrock Data Automation`, for providers this build has no name for. */
 const titleCase = (id: string) => id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 export const providerName = (id: string) => PROVIDER_NAMES[id] ?? titleCase(id);
@@ -51,6 +82,7 @@ export const PROVIDER_ORDER = [
   "pulse",
   "cohere",
   "nutrient",
+  "databricks",
 ];
 export const providerRank = (id: string) => {
   const rank = PROVIDER_ORDER.indexOf(id);
