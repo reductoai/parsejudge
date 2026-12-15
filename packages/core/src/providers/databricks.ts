@@ -143,8 +143,16 @@ const formatStatementError = (status: typeof StatementStatus.Type): string | und
   return text.length > 0 ? text.slice(0, 500) : undefined;
 };
 
+const filesApiUrl = (host: string, stagedPath: string): string => {
+  const encodedPath = stagedPath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+  return `${host}/api/2.0/fs/files${encodedPath}`;
+};
+
 const deleteStagedFile = (host: string, token: string, stagedPath: string) =>
-  sendJson(ID, HttpClientRequest.delete(`${host}/api/2.0/fs/files${stagedPath}`).pipe(HttpClientRequest.bearerToken(token))).pipe(
+  sendJson(ID, HttpClientRequest.delete(filesApiUrl(host, stagedPath)).pipe(HttpClientRequest.bearerToken(token))).pipe(
     Effect.ignore,
   );
 
@@ -186,7 +194,7 @@ export const databricks: ProviderAdapter = {
     const bytes = yield* page.image;
     yield* sendJson(
       ID,
-      HttpClientRequest.put(`${settings.host}/api/2.0/fs/files${stagedPath}?overwrite=true`).pipe(
+      HttpClientRequest.put(`${filesApiUrl(settings.host, stagedPath)}?overwrite=true`).pipe(
         HttpClientRequest.bearerToken(settings.token),
         HttpClientRequest.bodyUint8Array(bytes, "application/octet-stream"),
       ),

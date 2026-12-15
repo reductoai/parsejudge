@@ -198,4 +198,29 @@ describe("databricks", () => {
     await expect(runSubmit(fakeFetch, httpCreds)).rejects.toThrow("https://");
     await expect(runPoll(fakeFetch, "stmt-1", httpCreds)).rejects.toThrow("https://");
   });
+
+  it("percent-encodes special characters in volume paths for Files API upload and cleanup", async () => {
+    const urls: Array<string> = [];
+    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = init?.method ?? "GET";
+      urls.push(`${method} ${url}`);
+      if (method === "PUT" || method === "DELETE") return new Response(null, { status: 204 });
+      if (method === "POST") {
+        return new Response(
+          JSON.stringify({
+            statement_id: "stmt-enc",
+            status: { state: "SUCCEEDED" },
+            result: { data_array: [[JSON.stringify({ document: { elements: [{ type: "text", content: "ok" }] } })]] },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      throw new Error(`Unexpected ${method}`);
+    }) as typeof globalThis.fetch;
+
+    await runSubmit(fakeFetch, { ...CREDS, DATABRICKS_VOLUME_PATH: "/Volumes/cat/sch/dir#1/sub?2" });
+    expect(urls[0]).toContain("/api/2.0/fs/files/Volumes/cat/sch/dir%231/sub%3F2/parsejudge/");
+    expect(urls[2]).toContain("/api/2.0/fs/files/Volumes/cat/sch/dir%231/sub%3F2/parsejudge/");
+  });
 });
