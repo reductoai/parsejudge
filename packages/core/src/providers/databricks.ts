@@ -79,9 +79,9 @@ const pickWarehouseId = (warehouses: ReadonlyArray<typeof Warehouse.Type>): stri
     w.enable_serverless_compute === true || w.warehouse_type?.toUpperCase() === "PRO";
   const isRunning = (w: typeof Warehouse.Type) => w.state?.toUpperCase() === "RUNNING";
   return (
-    valid.find((w) => isRunning(w) && isPreferred(w))?.id ??
-    valid.find(isRunning)?.id ??
+    valid.find((w) => isPreferred(w) && isRunning(w))?.id ??
     valid.find(isPreferred)?.id ??
+    valid.find(isRunning)?.id ??
     valid[0]?.id
   );
 };

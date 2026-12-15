@@ -236,8 +236,8 @@ describe("databricks", () => {
         return new Response(
           JSON.stringify({
             warehouses: [
-              { id: "wh-stopped-classic", state: "STOPPED", warehouse_type: "CLASSIC" },
-              { id: "wh-running-pro", state: "RUNNING", warehouse_type: "PRO" },
+              { id: "wh-running-classic", state: "RUNNING", warehouse_type: "CLASSIC" },
+              { id: "wh-stopped-pro", state: "STOPPED", warehouse_type: "PRO" },
             ],
           }),
           { status: 200, headers: { "content-type": "application/json" } },
@@ -262,7 +262,7 @@ describe("databricks", () => {
     const { DATABRICKS_WAREHOUSE_ID: _, ...threeFieldCreds } = CREDS;
     const result = await runSubmit(fakeFetch, threeFieldCreds);
     expect(result._tag).toBe("Done");
-    expect(submittedWarehouse).toBe("wh-running-pro");
+    expect(submittedWarehouse).toBe("wh-stopped-pro");
   });
 
   it("fails clearly when DATABRICKS_WAREHOUSE_ID is omitted and the workspace has no warehouses", async () => {
