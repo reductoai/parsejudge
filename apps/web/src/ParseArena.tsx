@@ -1189,14 +1189,6 @@ export const ParseArena = () => {
                                         <span className="pa-model-name">
                                           {m.label}
                                           <span className={`pa-badge ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
-                                          {m.failed > 0 && (
-                                            <span
-                                              className="pa-badge warn"
-                                              title={`${m.failed} pages failed to parse across the full benchmark and scored 1/10`}
-                                            >
-                                              {m.failed} failed overall
-                                            </span>
-                                          )}
                                         </span>
                                         <span className="pa-model-sub">
                                           {m.provider} · {m.version}
