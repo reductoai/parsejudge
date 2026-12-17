@@ -175,8 +175,15 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "label": "LlamaParse Agentic",
         "provider": "LlamaIndex",
         "category": "Parser",
-        "version": "agentic · latest",
-        "listPricePer1k": 10.0,
+        "version": "agentic · OCRia-1.7",
+        "listPricePer1k": 12.5,
+    },
+    "llamaparse_cost_effective": {
+        "label": "LlamaParse Cost Effective",
+        "provider": "LlamaIndex",
+        "category": "Parser",
+        "version": "cost_effective · OCRia-1.7",
+        "listPricePer1k": 3.75,
     },
     "extend_performance_v2_1_0": {
         "label": "Extend Performance",
@@ -219,6 +226,13 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "category": "Parser",
         "version": "parse-v5.0",
         "listPricePer1k": None,
+    },
+    "cohere_parse_v5_1": {
+        "label": "Cohere Parse 5.1",
+        "provider": "Cohere",
+        "category": "Parser",
+        "version": "parse-v5.1",
+        "listPricePer1k": 1.0,
     },
     "nemotron_3_5_parse_triple": {
         "label": "Nemotron 3.5 Parse",

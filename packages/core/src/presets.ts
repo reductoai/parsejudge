@@ -274,12 +274,12 @@ const BUILTIN_PRESETS: ReadonlyArray<Preset> = [
     hosted: false,
   },
   {
-    id: "cohere_parse_v5",
+    id: "cohere_parse_v5_1",
     provider: "cohere",
-    label: "Cohere Parse v5",
-    mode: "Parse v5",
-    config: { model: "parse-v5.0", output_format: "markdown" },
-    listPriceUsdPerPage: 0.0015,
+    label: "Cohere Parse 5.1",
+    mode: "Parse 5.1",
+    config: { model: "parse-v5.1", output_format: "markdown" },
+    listPriceUsdPerPage: 0.001,
     hosted: false,
   },
   {
