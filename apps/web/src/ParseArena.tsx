@@ -155,6 +155,7 @@ const fmtPrice = (per1k: number | null) => {
 const shortModelLabel = (m: ModelSummary) => {
   const map: Record<string, string> = {
     gemini_4_hydrogen_low: "Gemini 4 Hydrogen",
+    "gemini-helium-low": "Gemini Helium",
     gemini_3_8_flash_medium: "Gemini 3.8 Flash",
     "reducto-r1": "Reducto r-1",
     gpt_6_sol_low: "GPT-6 Sol",
