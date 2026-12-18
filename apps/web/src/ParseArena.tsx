@@ -166,13 +166,15 @@ const shortModelLabel = (m: ModelSummary) => {
     "reducto-auto-router-latest": "Reducto Auto Router latest",
     google_document_ai_layout_v1_6: "Google DocAI",
     mistral_ocr41_blocks: "Mistral OCR 4.1",
-    llamaparse_agentic: "LlamaParse",
+    llamaparse_agentic: "LlamaParse Agentic",
+    llamaparse_cost_effective: "LlamaParse Cost Effective",
     extend_performance_v2_1_0: "Extend Perf",
     "extend-performance": "Extend Perf",
     "extend-auto": "Extend Auto",
     "extend-light": "Extend Light",
     databricks_ai_parse_v2: "Databricks v2",
     cohere_parse_v5: "Cohere v5",
+    cohere_parse_v5_1: "Cohere 5.1",
     azure_document_intelligence_default: "Azure DocAI",
     aws_textract_textractor: "AWS Textract",
   };
@@ -1187,14 +1189,6 @@ export const ParseArena = () => {
                                         <span className="pa-model-name">
                                           {m.label}
                                           <span className={`pa-badge ${m.category === "VLM" ? "vlm" : ""}`}>{m.category}</span>
-                                          {m.failed > 0 && (
-                                            <span
-                                              className="pa-badge warn"
-                                              title={`${m.failed} pages failed to parse across the full benchmark and scored 1/10`}
-                                            >
-                                              {m.failed} failed overall
-                                            </span>
-                                          )}
                                         </span>
                                         <span className="pa-model-sub">
                                           {m.provider} · {m.version}
