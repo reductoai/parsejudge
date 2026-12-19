@@ -129,6 +129,13 @@ MODEL_META: dict[str, dict[str, Any]] = {
         "version": "gemini-4-hydrogen · low",
         "listPricePer1k": None,
     },
+    "gemini-helium-low": {
+        "label": "Gemini Helium (low)",
+        "provider": "Google",
+        "category": "VLM",
+        "version": "gemini-helium · low",
+        "listPricePer1k": None,
+    },
     "ek_fpp_35b_rlb35_s500_rlb35s500_1120_routed": {
         "label": "Reducto r-1 (FPP 35B candidate)",
         "provider": "Reducto",
