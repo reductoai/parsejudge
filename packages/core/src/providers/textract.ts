@@ -4,6 +4,7 @@ import { HttpClientRequest } from "effect/http";
 import { decodeBody, sendJson } from "../http.ts";
 import { array, bytesToBase64, joinNonEmpty, number, record, string } from "../json.ts";
 import { credential, done, failure, type ProviderAdapter } from "../provider.ts";
+import { matchTextractTables } from "../textract-tables.ts";
 
 const Analyzed = Schema.Struct({ Blocks: Schema.Array(Schema.Unknown) });
 
@@ -90,12 +91,13 @@ export const textractMarkdown = (raw: unknown): string => {
           .map((id) => byId.get(id))
           .filter(isLayout);
   const top = (fromPage.length > 0 ? fromPage : blocks.filter(isLayout)).filter((block) => !nested.has(String(block.Id)));
-  let tableIndex = 0;
+  const layoutTables = top.filter((block) => block.BlockType === "LAYOUT_TABLE");
+  const tablesByLayout = matchTextractTables(layoutTables, tables);
   const parts = top.map((block) => {
     const type = string(block.BlockType) ?? "";
     if (type === "LAYOUT_TABLE") {
-      const table = tables[tableIndex++];
-      return table === undefined ? blockText(block, byId) : tableHtml(table, byId);
+      const own = tablesByLayout.get(block);
+      return own === undefined ? blockText(block, byId) : own.map((table) => tableHtml(table, byId)).join("\n\n");
     }
     if (type === "LAYOUT_LIST") {
       const items = childIds(block)

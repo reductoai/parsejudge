@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { extractLayoutBlocks } from "../src/layout.ts";
 import { textractMarkdown } from "../src/providers/textract.ts";
 
 /** A real AnalyzeDocument response, cut down to the blocks under test. */
@@ -11,6 +12,67 @@ const line = (id: string, ...words: Array<string>) => ({
   Id: id,
   BlockType: "LINE",
   Relationships: [{ Type: "CHILD", Ids: words }],
+});
+
+/** A block with a bounding box that spans the page width between two heights. */
+const placed = (block: Record<string, unknown>, top: number, bottom: number) => ({
+  ...block,
+  Geometry: { BoundingBox: { Left: 0.1, Top: top, Width: 0.8, Height: bottom - top } },
+});
+
+const table = (id: string, text: string, top: number, bottom: number) => [
+  placed({ Id: id, BlockType: "TABLE", Relationships: [{ Type: "CHILD", Ids: [`${id}-c`] }] }, top, bottom),
+  { Id: `${id}-c`, BlockType: "CELL", RowIndex: 1, ColumnIndex: 1, Relationships: [{ Type: "CHILD", Ids: [`${id}-w`] }] },
+  word(`${id}-w`, text),
+];
+
+const layoutTable = (id: string, text: string, top: number, bottom: number) => [
+  placed({ Id: id, BlockType: "LAYOUT_TABLE", Relationships: [{ Type: "CHILD", Ids: [`${id}-l`] }] }, top, bottom),
+  { ...line(`${id}-l`), Text: text },
+];
+
+const page = (...ids: Array<string>) => ({ Id: "page", BlockType: "PAGE", Relationships: [{ Type: "CHILD", Ids: ids }] });
+
+describe("Textract tables and layout tables", () => {
+  const cases = [
+    {
+      name: "skips a table that has no LAYOUT_TABLE of its own",
+      blocks: [
+        page("form", "lt"),
+        placed({ Id: "form", BlockType: "LAYOUT_KEY_VALUE", Relationships: [{ Type: "CHILD", Ids: ["form-l"] }] }, 0.1, 0.2),
+        { ...line("form-l"), Text: "Name Ada" },
+        ...layoutTable("lt", "Total 42", 0.5, 0.7),
+        ...table("t1", "Name Ada", 0.1, 0.2),
+        ...table("t2", "Total 42", 0.5, 0.7),
+      ],
+      contents: ["Name Ada", "<table><tr><td>Total 42</td></tr></table>"],
+    },
+    {
+      name: "keeps the text of a LAYOUT_TABLE that has no table",
+      blocks: [
+        page("lt1", "lt2"),
+        ...layoutTable("lt1", "Name Ada", 0.1, 0.2),
+        ...layoutTable("lt2", "Total 42", 0.5, 0.7),
+        ...table("t2", "Total 42", 0.5, 0.7),
+      ],
+      contents: ["Name Ada", "<table><tr><td>Total 42</td></tr></table>"],
+    },
+    {
+      name: "renders every table inside one LAYOUT_TABLE",
+      blocks: [
+        page("lt"),
+        ...layoutTable("lt", "Name Ada Total 42", 0.1, 0.7),
+        ...table("t1", "Name Ada", 0.1, 0.2),
+        ...table("t2", "Total 42", 0.5, 0.7),
+      ],
+      contents: ["<table><tr><td>Name Ada</td></tr></table>\n\n<table><tr><td>Total 42</td></tr></table>"],
+    },
+  ];
+
+  it.each(cases)("$name", ({ blocks, contents }) => {
+    expect(textractMarkdown({ Blocks: blocks })).toBe(contents.join("\n\n"));
+    expect(extractLayoutBlocks("aws_textract", { Blocks: blocks }).map((block) => block.content)).toEqual(contents);
+  });
 });
 
 describe("textractMarkdown", () => {
