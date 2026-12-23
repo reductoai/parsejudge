@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { array, number, record, string } from "./json.ts";
+import { matchTextractTables } from "./textract-tables.ts";
 
 /** Normalized bounding box in [0, 1] relative to page width and height. */
 export const LayoutBox = Schema.Struct({
@@ -456,13 +457,15 @@ const extractTextract = (raw: unknown): Array<LayoutBlock> => {
 
   const items: Array<{ type: string; content: string; bbox: LayoutBox | null }> = [];
   if (top.length > 0) {
-    let tableIndex = 0;
+    const layoutTables = top.filter((block) => block.BlockType === "LAYOUT_TABLE");
+    const tablesByLayout = matchTextractTables(layoutTables, tables);
     for (const block of top) {
       const rawType = string(block.BlockType) ?? "LAYOUT_TEXT";
       if (rawType === "LAYOUT_TABLE") {
-        const table = tables[tableIndex++];
-        const content = table === undefined ? textractBlockText(block, byId) : textractTableHtml(table, byId);
-        const bbox = textractBox(block) ?? (table !== undefined ? textractBox(table) : null);
+        const own = tablesByLayout.get(block);
+        const content =
+          own === undefined ? textractBlockText(block, byId) : own.map((table) => textractTableHtml(table, byId)).join("\n\n");
+        const bbox = textractBox(block) ?? (own?.[0] !== undefined ? textractBox(own[0]) : null);
         items.push({ type: "Table", content, bbox });
       } else if (rawType === "LAYOUT_LIST") {
         const listItems = textractChildIds(block)
