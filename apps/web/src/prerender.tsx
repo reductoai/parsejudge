@@ -1,6 +1,7 @@
 /** Build-time entry: renders the static pages to HTML so crawlers and link previews see real content and per-page tags. */
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
+import { ESOTERIC_DOCUMENTS, getFeaturedDocument } from "./esoteric/catalog.ts";
 import { Faq } from "./Faq.tsx";
 import { FAQS } from "./faq.ts";
 import { Landing } from "./Landing.tsx";
@@ -85,6 +86,37 @@ const browserGlobals = (path: string) =>
     sessionStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
   });
 
+const renderMetaHtml = (
+  template: string,
+  opts: {
+    readonly path: string;
+    readonly title: string;
+    readonly description: string;
+    readonly image?: string | undefined;
+    readonly body?: ReactNode | null;
+    readonly json?: ReadonlyArray<string>;
+  },
+) => {
+  let html = replace(template, /<title>[^<]*<\/title>/, `<title>${escapeHtml(opts.title)}</title>`);
+  html = meta(html, "name", "description", opts.description);
+  html = meta(html, "property", "og:title", opts.title);
+  html = meta(html, "property", "og:description", opts.description);
+  html = meta(html, "property", "og:url", url(opts.path));
+  if (opts.image) {
+    html = meta(html, "property", "og:image", url(opts.image));
+    html = meta(html, "name", "twitter:image", url(opts.image));
+  }
+  html = meta(html, "name", "twitter:title", opts.title);
+  html = meta(html, "name", "twitter:description", opts.description);
+  const extra = opts.json?.length ? `\n    ${opts.json.join("\n    ")}` : "";
+  html = replace(html, /<\/head>/, `<link rel="canonical" href="${url(opts.path)}" />${extra}\n  </head>`);
+  return replace(
+    html,
+    /<div id="root"><\/div>/,
+    `<div id="root" data-path="${opts.path}">${opts.body ? renderToString(opts.body) : ""}</div>`,
+  );
+};
+
 const renderPage = (template: string, key: PageKey) => {
   const { path, title, description } = PAGES[key];
   browserGlobals(path);
@@ -92,33 +124,33 @@ const renderPage = (template: string, key: PageKey) => {
   const json = structuredData(key).map(
     (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
   );
-  let html = replace(template, /<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
-  html = meta(html, "name", "description", description);
-  html = meta(html, "property", "og:title", title);
-  html = meta(html, "property", "og:description", description);
-  html = meta(html, "property", "og:url", url(path));
-  html = meta(html, "name", "twitter:title", title);
-  html = meta(html, "name", "twitter:description", description);
-  html = replace(html, /<\/head>/, `<link rel="canonical" href="${url(path)}" />\n    ${json.join("\n    ")}\n  </head>`);
-  return replace(
-    html,
-    /<div id="root"><\/div>/,
-    `<div id="root" data-path="${path}">${body === null ? "" : renderToString(body)}</div>`,
-  );
+  const image = key === "esoteric" ? getFeaturedDocument().previewImage : undefined;
+  return renderMetaHtml(template, { path, title, description, image, body, json });
 };
 
 /** One HTML file per page: `/` is index.html, `/faq` is faq.html (Workers assets serve it without a redirect). */
-export const render = (template: string) =>
-  (Object.keys(PAGES) as Array<PageKey>).map((key) => ({
+export const render = (template: string) => [
+  ...(Object.keys(PAGES) as Array<PageKey>).map((key) => ({
     file: PAGES[key].path === "/" ? "index.html" : `${PAGES[key].path.slice(1)}.html`,
     html: renderPage(template, key),
-  }));
+  })),
+  ...ESOTERIC_DOCUMENTS.map((doc) => ({
+    file: `parsearena/esoteric/${doc.id}.html`,
+    html: renderMetaHtml(template, {
+      path: `/parsearena/esoteric/${doc.id}`,
+      title: `${doc.title} (${doc.year}) · Esoteric PDFs · ParseJudge`,
+      description: doc.cardDescription,
+      image: doc.previewImage,
+    }),
+  })),
+];
 
 export const sitemap = () =>
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...Object.values(PAGES).map((p) => `  <url><loc>${url(p.path)}</loc></url>`),
+    ...ESOTERIC_DOCUMENTS.map((d) => `  <url><loc>${url(`/parsearena/esoteric/${d.id}`)}</loc></url>`),
     "</urlset>",
     "",
   ].join("\n");

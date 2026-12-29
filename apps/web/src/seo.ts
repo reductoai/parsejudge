@@ -29,6 +29,12 @@ export const PAGES = {
     description:
       "Compare document parsers and vision LLMs on the 2,000-page ParseArena dataset. Inspect rankings, subset breakdowns, head-to-head scores, and side-by-side parser outputs.",
   },
+  esoteric: {
+    path: "/parsearena/esoteric",
+    title: "The Esoteric Collection: the strangest PDFs on the internet · ParseJudge",
+    description:
+      "Government experiments, questionable design decisions and century-old maps. Explore 10 of the strangest PDFs on the internet and see how AI document parsers handle them.",
+  },
   parsebench2: {
     path: "/parsebench-2",
     title: "ParseBench-2 examples: benchmark scores next to the page · ParseJudge",
@@ -69,4 +75,34 @@ export const usePage = (key: PageKey) => {
     applyPage(key);
     return () => applyPage("landing");
   }, [key]);
+};
+
+/** Sets custom document-level title, description, canonical URL and OG image while mounted. */
+export const useCustomPageMeta = (meta: {
+  readonly path: string;
+  readonly title: string;
+  readonly description: string;
+  readonly image?: string;
+}) => {
+  useEffect(() => {
+    const href = `${SITE_URL}${meta.path}`;
+    const img = meta.image ? `${SITE_URL}${meta.image}` : `${SITE_URL}/og.png`;
+    document.title = meta.title;
+    const set = (selector: string, attr: string, value: string) =>
+      document.head.querySelector(selector)?.setAttribute(attr, value);
+    set('meta[name="description"]', "content", meta.description);
+    set('meta[property="og:title"]', "content", meta.title);
+    set('meta[property="og:description"]', "content", meta.description);
+    set('meta[property="og:url"]', "content", href);
+    set('meta[property="og:image"]', "content", img);
+    set('meta[name="twitter:title"]', "content", meta.title);
+    set('meta[name="twitter:description"]', "content", meta.description);
+    set('meta[name="twitter:image"]', "content", img);
+    set('link[rel="canonical"]', "href", href);
+    return () => {
+      applyPage("landing");
+      set('meta[property="og:image"]', "content", `${SITE_URL}/og.png`);
+      set('meta[name="twitter:image"]', "content", `${SITE_URL}/og.png`);
+    };
+  }, [meta.path, meta.title, meta.description, meta.image]);
 };
