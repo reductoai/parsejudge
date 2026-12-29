@@ -762,7 +762,7 @@ export const ParseArena = () => {
             role="tab"
             aria-selected={datasetTab === "esoteric"}
             className={`pa-ds-tab${datasetTab === "esoteric" ? " is-active" : ""}`}
-            onClick={() => setDatasetTab("esoteric")}
+            onClick={() => navigate("/parsearena/esoteric")}
           >
             Esoteric PDFs
           </button>

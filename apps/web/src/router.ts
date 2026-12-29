@@ -8,6 +8,15 @@ export type Route =
   | { readonly name: "methodology" }
   | { readonly name: "faq" }
   | { readonly name: "parsearena" }
+  | { readonly name: "esoteric" }
+  | {
+      readonly name: "esoteric-doc";
+      readonly slug: string;
+      readonly page: number | null;
+      readonly providerA: string | null;
+      readonly providerB: string | null;
+      readonly compare: boolean;
+    }
   | { readonly name: "parsebench2" }
   | { readonly name: "terms" }
   | { readonly name: "privacy" }
@@ -49,6 +58,21 @@ export const parse = (path: string, search: string): Route => {
   if (path === "/methodology") return { name: "methodology" };
   if (path === "/faq") return { name: "faq" };
   if (path === "/parsearena" || path === "/examples/parsearena") return { name: "parsearena" };
+  if (path === "/parsearena/esoteric" || path === "/parsearena/esoteric/") return { name: "esoteric" };
+  const esotericDoc = /^\/parsearena\/esoteric\/([^/]+)\/?$/.exec(path);
+  if (esotericDoc?.[1]) {
+    const params = new URLSearchParams(search);
+    const rawPage = params.get("page");
+    const parsedPage = rawPage ? Number.parseInt(rawPage, 10) : Number.NaN;
+    return {
+      name: "esoteric-doc",
+      slug: decodeURIComponent(esotericDoc[1]),
+      page: Number.isFinite(parsedPage) ? parsedPage : null,
+      providerA: params.get("a"),
+      providerB: params.get("b"),
+      compare: params.get("compare") === "1" || params.has("b"),
+    };
+  }
   if (path === "/parsebench-2") return { name: "parsebench2" };
   if (path === "/terms") return { name: "terms" };
   if (path === "/privacy") return { name: "privacy" };

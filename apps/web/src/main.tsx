@@ -16,6 +16,8 @@ const chunks = {
   methodology: () => import("./Methodology.tsx").then((m) => ({ default: m.Methodology })),
   faq: () => import("./Faq.tsx").then((m) => ({ default: m.Faq })),
   parsearena: () => import("./ParseArena.tsx").then((m) => ({ default: m.ParseArena })),
+  esoteric: () => import("./esoteric/EsotericCollection.tsx").then((m) => ({ default: m.EsotericCollection })),
+  "esoteric-doc": () => import("./esoteric/EsotericDocument.tsx").then((m) => ({ default: m.EsotericDocument })),
   parsebench2: () => import("./ParseBench2.tsx").then((m) => ({ default: m.ParseBench2 })),
   legal: () => import("./Legal.tsx").then((m) => ({ default: m.Legal })),
   run: () => import("./RunPage.tsx").then((m) => ({ default: m.RunPage })),
@@ -32,6 +34,8 @@ const Runs = lazy(chunks.runs);
 const Methodology = lazy(chunks.methodology);
 const Faq = lazy(chunks.faq);
 const ParseArena = lazy(chunks.parsearena);
+const EsotericCollection = lazy(chunks.esoteric);
+const EsotericDocument = lazy(chunks["esoteric-doc"]);
 const ParseBench2 = lazy(chunks.parsebench2);
 const Legal = lazy(chunks.legal);
 const RunPage = lazy(chunks.run);
@@ -53,6 +57,17 @@ const App = () => {
           <PageCompare shareId={route.shareId} pageId={route.pageId} view={route.view} h2h={route.h2h} sample />
         )}
       </>
+    );
+  if (route.name === "esoteric") return <EsotericCollection />;
+  if (route.name === "esoteric-doc")
+    return (
+      <EsotericDocument
+        slug={route.slug}
+        initialPage={route.page}
+        initialProviderA={route.providerA}
+        initialProviderB={route.providerB}
+        initialCompare={route.compare}
+      />
     );
   if (route.name === "parsebench2") return <ParseBench2 />;
   if (route.name === "terms" || route.name === "privacy") return <Legal doc={route.name} />;
