@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type PageResult, summarize } from "../src/summary.ts";
+
+vi.mock("#plugins", () => ({
+  plugins: [
+    {
+      providers: [],
+      presets: [
+        { id: "free", label: "Free", listPriceUsdPerPage: 0 },
+        { id: "unpriced", label: "Unpriced", listPriceUsdPerPage: null },
+      ],
+    },
+  ],
+}));
 
 const verdict = (presetId: string, score: number, high = false) => ({
   presetId,
@@ -17,6 +29,23 @@ const ok = (pageId: string, presetId: string, score: number, extra: Partial<Page
 });
 
 describe("summarize", () => {
+  it("keeps unavailable prices out of the frontier without dropping free presets or scores", () => {
+    const summary = summarize([
+      ok("p1", "retired", 10),
+      ok("p1", "unpriced", 9, { cost: { usd: 0.02, source: "provider" } }),
+      ok("p1", "free", 7),
+      ok("p1", "reducto_r1", 8),
+    ]);
+    const byId = Object.fromEntries(summary.presets.map((p) => [p.presetId, p]));
+    expect(byId.retired).toMatchObject({ listPriceUsdPerPage: null, meanScore: 10 });
+    expect(byId.unpriced).toMatchObject({ listPriceUsdPerPage: null, observedCostUsdPerPage: 0.02, meanScore: 9 });
+    expect(byId.free?.listPriceUsdPerPage).toBe(0);
+    expect(summary.tradeoff.map((point) => [point.presetId, point.pareto])).toEqual([
+      ["free", true],
+      ["reducto_r1", true],
+    ]);
+  });
+
   it("counts a failed page as a loss in head-to-head", () => {
     const summary = summarize([ok("p1", "reducto_r1", 4), { pageId: "p1", presetId: "aws_textract", status: "failed" }]);
     expect(summary.headToHead).toContainEqual({

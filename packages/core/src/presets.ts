@@ -5,7 +5,7 @@ import type { ProviderConfig } from "./provider.ts";
  * A provider plus a fixed configuration. Runs, scores and prices are keyed by preset.
  * `hosted` presets run on the public site's credentials; the others need the user's own key.
  * `optIn` hosted presets are left out of the default selection.
- * `listPriceUsdPerPage` is the public list price, used when the provider does not report cost.
+ * `listPriceUsdPerPage` is the public list price. Use null when unknown and 0 only for a free preset.
  */
 export interface Preset {
   readonly id: string;
@@ -14,7 +14,7 @@ export interface Preset {
   /** The option within the provider, e.g. "Agentic Plus". */
   readonly mode: string;
   readonly config: ProviderConfig;
-  readonly listPriceUsdPerPage: number;
+  readonly listPriceUsdPerPage: number | null;
   /** Set when the price per page depends on the page, e.g. the router picks the model. */
   readonly maxListPriceUsdPerPage?: number;
   readonly hosted: boolean;

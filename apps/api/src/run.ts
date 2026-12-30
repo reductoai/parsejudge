@@ -112,7 +112,7 @@ export const saveParse = Effect.fn("saveParse")(function* (
         latencyMs,
         queueMs,
         costUsd,
-        output.reportedCost?.source ?? "list_price",
+        output.reportedCost?.source ?? (listPrice === null ? null : "list_price"),
         output.warning ?? null,
       )
       .run(),
@@ -123,7 +123,7 @@ export const saveParse = Effect.fn("saveParse")(function* (
     runId,
     pageId,
     status: "ok",
-    costUsd: costUsd ?? 0,
+    costUsd,
     latencyMs,
     queueMs,
   });

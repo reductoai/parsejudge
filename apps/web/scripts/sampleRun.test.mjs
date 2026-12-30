@@ -23,6 +23,12 @@ test("the public benchmark and each standalone sample carry the same evaluation 
 test("each example opens all models and shows the same scores as the benchmark, including scored failures", async (t) => {
   t.mock.method(globalThis, "fetch", async (path) => Response.json(read(path)));
   const viewer = await loadSampleRun();
+  for (const preset of viewer.presets) {
+    const rate = summary.models.find((m) => m.id === preset.id).listPricePer1k;
+    const expected = rate === null ? null : rate / 1000;
+    assert.equal(preset.listPriceUsdPerPage, expected);
+    assert.equal(viewer.run.summary.presets.find((p) => p.presetId === preset.id).listPriceUsdPerPage, expected);
+  }
   assert.equal(samples.length, summary.inspectableSamples);
   assert.ok(samples.length > 0);
   for (const sample of samples) {

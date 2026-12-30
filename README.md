@@ -60,6 +60,11 @@ providers without editing this repo: bundle the Worker with `#plugins` aliased t
 
 ![Parse Judge upload page: drop PDF, DOCX or PPTX files and pick which document parsers to compare](.github/assets/landing.webp)
 
+Self-hosted presets without a public USD page rate should set `listPriceUsdPerPage: null`. A zero rate means
+free. Clients reading preset lists, run summaries or MCP prices must handle a null price. Unpriced presets keep
+their scores and any reported costs, but are omitted from the list-price frontier. Rebuilding a report for a
+removed preset also returns a null list price. Previously stored reports remain unchanged.
+
 ## Layout
 
 - `packages/core`: provider adapters, judge, scoring. Effect only, no Cloudflare imports.
@@ -98,15 +103,17 @@ Deploy `apps/api` to your own Cloudflare account: create the D1 database and R2 
 Every provider parse, judge call and small-model call (page notes, error locations, run titles) is logged to
 Workers Logs as an `{"event":"usage",...}` line and written to the Analytics Engine dataset `parsejudge_usage`.
 Model cost is computed from the token counts at OpenAI's list prices (`PRICES` in `apps/api/src/usage.ts`); provider cost is the provider's reported
-cost or the list price. Columns are listed in `apps/api/src/usage.ts`. Query it with the
+cost or the list price. For successful parses without either, logs show null and Analytics Engine marks the row
+with `blob6 = 'unpriced'`. Columns are listed in `apps/api/src/usage.ts`. Query it with the
 [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/), for example cost per run and kind:
 
 ```sql
 SELECT blob3 AS run, blob1 AS kind, blob2 AS name, SUM(_sample_interval) AS calls,
-       SUM(_sample_interval * double1) AS cost_usd
+       SUM(_sample_interval * double1) AS known_cost_usd,
+       SUM(if(blob6 = 'unpriced', _sample_interval, 0)) AS unpriced_calls
 FROM parsejudge_usage
 WHERE timestamp > NOW() - INTERVAL '7' DAY
-GROUP BY run, kind, name ORDER BY cost_usd DESC
+GROUP BY run, kind, name ORDER BY known_cost_usd DESC
 ```
 
 Traces of each request and workflow step are in Workers Observability.

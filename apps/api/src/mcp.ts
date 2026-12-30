@@ -144,7 +144,8 @@ const buildServer = (env: Env, userId: string, oauth: OAuthHelpers) => {
           provider: preset.provider,
           label: preset.label,
           mode: preset.mode,
-          listPriceUsdPer1kPages: Math.round(preset.listPriceUsdPerPage * 1000 * 100) / 100,
+          listPriceUsdPer1kPages:
+            preset.listPriceUsdPerPage === null ? null : Math.round(preset.listPriceUsdPerPage * 1000 * 100) / 100,
           hosted: preset.hosted,
           default: DEFAULT_PRESET_IDS.includes(preset.id),
           credentialKeys: preset.hosted ? [] : adapterFor(preset.provider).credentialKeys,
