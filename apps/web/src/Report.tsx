@@ -10,7 +10,8 @@ import { navigate } from "./router.ts";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const secs = (ms: number | null) => (ms === null ? "–" : (ms / 1000).toFixed(1));
-const perK = (usdPerPage: number) => {
+const perK = (usdPerPage: number | null) => {
+  if (usdPerPage === null) return "–";
   const k = usdPerPage * 1000;
   return `$${k < 10 ? Math.round(k * 100) / 100 : Math.round(k)}`;
 };

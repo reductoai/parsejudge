@@ -16,7 +16,7 @@ export interface Entry {
   readonly mode: string;
   readonly mean: number;
   /** USD per page. */
-  readonly price: number;
+  readonly price: number | null;
   /** Seconds, p50. */
   readonly p50: number | null;
 }
@@ -217,9 +217,9 @@ export const mountReport = (root: HTMLElement, R: ReportData): (() => void) => {
   function charts() {
     scatter(
       $("chPrice"),
-      (e) => e.price * 1000,
+      (e) => (e.price === null ? null : e.price * 1000),
       (v) => `$${v}`,
-      (e) => `$${priceK(e.price)} / 1k pages`,
+      (e) => (e.price === null ? "–" : `$${priceK(e.price)} / 1k pages`),
       "Price per 1k pages (log)",
     );
     scatter(

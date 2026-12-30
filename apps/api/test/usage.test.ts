@@ -22,6 +22,18 @@ describe("usage", () => {
     expect(modelUsage("gpt-6-luna", undefined)).toEqual({ costUsd: 0, promptTokens: 0, completionTokens: 0, reasoningTokens: 0 });
   });
 
+  it("flags unknown analytics costs separately from a free parse", () => {
+    const points: Array<unknown> = [];
+    const env = { USAGE: { writeDataPoint: (point: unknown) => points.push(point) } } as never;
+    for (const costUsd of [null, 0]) {
+      Effect.runSync(recordUsage(env, { kind: "provider", name: "local", status: "ok", costUsd, latencyMs: 42 }));
+    }
+    expect(points).toMatchObject([
+      { blobs: ["provider", "local", "", "", "ok", "unpriced"] },
+      { blobs: ["provider", "local", "", "", "ok"] },
+    ]);
+  });
+
   it("writes one data point indexed by run, with cost first", () => {
     const points: Array<unknown> = [];
     const env = { USAGE: { writeDataPoint: (point: unknown) => points.push(point) } } as never;

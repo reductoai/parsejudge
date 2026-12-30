@@ -116,7 +116,7 @@ export const loadSampleRun = (): Promise<SampleRun> => {
           medianScore: null,
           highSeverityRate: null,
           highSeverityInterval: null,
-          listPriceUsdPerPage: (m.listPricePer1k ?? 0) / 1000,
+          listPriceUsdPerPage: m.listPricePer1k === null ? null : m.listPricePer1k / 1000,
           observedCostUsdPerPage: null,
           latencyMsMean: null,
           latencyMsP50: null,
@@ -140,7 +140,7 @@ export const loadSampleRun = (): Promise<SampleRun> => {
       provider: m.label,
       label: m.label,
       mode: m.label,
-      listPriceUsdPerPage: (m.listPricePer1k ?? 0) / 1000,
+      listPriceUsdPerPage: m.listPricePer1k === null ? null : m.listPricePer1k / 1000,
       hosted: false,
       default: false,
     }));

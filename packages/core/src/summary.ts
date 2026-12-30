@@ -32,7 +32,7 @@ export interface PresetSummary {
   readonly highSeverityRate: number | null;
   readonly highSeverityInterval: Interval | null;
   readonly errorCounts: Readonly<Partial<Record<ErrorCategory, number>>>;
-  readonly listPriceUsdPerPage: number;
+  readonly listPriceUsdPerPage: number | null;
   /** Mean provider-reported cost, or null when any succeeded page lacked one. */
   readonly observedCostUsdPerPage: number | null;
   readonly latencyMsMean: number | null;
@@ -111,7 +111,7 @@ const summarizePreset = (presetId: string, results: ReadonlyArray<PageResult>, s
     highSeverityRate: verdicts.length === 0 ? null : withHigh / verdicts.length,
     highSeverityInterval: wilson(withHigh, verdicts.length),
     errorCounts,
-    listPriceUsdPerPage: findPreset(presetId)?.listPriceUsdPerPage ?? 0,
+    listPriceUsdPerPage: findPreset(presetId)?.listPriceUsdPerPage ?? null,
     observedCostUsdPerPage: observedCost(results),
     latencyMsMean: mean(latencies),
     latencyMsP50: quantile(latencies, 0.5),
@@ -149,7 +149,7 @@ const headToHead = (presetIds: ReadonlyArray<string>, results: ReadonlyArray<Pag
 /** List price vs accuracy. A point is Pareto-optimal when no other point is at least as cheap and at least as accurate, and better in one. */
 const tradeoff = (presets: ReadonlyArray<PresetSummary>): Array<TradeoffPoint> => {
   const points = presets.flatMap((preset) =>
-    preset.meanScore === null
+    preset.meanScore === null || preset.listPriceUsdPerPage === null
       ? []
       : [{ presetId: preset.presetId, listPriceUsdPerPage: preset.listPriceUsdPerPage, meanScore: preset.meanScore }],
   );

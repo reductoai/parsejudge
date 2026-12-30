@@ -204,13 +204,17 @@ interface Upload {
 const price = (usdPerThousand: number) =>
   usdPerThousand < 10 ? String(Math.round(usdPerThousand * 100) / 100) : String(Math.round(usdPerThousand));
 const modeCost = (p: Preset) =>
-  p.maxListPriceUsdPerPage === undefined
-    ? `$${price(p.listPriceUsdPerPage * 1000)}`
-    : `$${price(p.listPriceUsdPerPage * 1000)}–${price(p.maxListPriceUsdPerPage * 1000)}`;
+  p.listPriceUsdPerPage === null
+    ? "–"
+    : p.maxListPriceUsdPerPage === undefined
+      ? `$${price(p.listPriceUsdPerPage * 1000)}`
+      : `$${price(p.listPriceUsdPerPage * 1000)}–${price(p.maxListPriceUsdPerPage * 1000)}`;
 const perK = (presets: ReadonlyArray<Preset>) => {
   const prices = presets
     .flatMap((p) => [p.listPriceUsdPerPage, p.maxListPriceUsdPerPage ?? p.listPriceUsdPerPage])
+    .filter((usd) => usd !== null)
     .map((usd) => usd * 1000);
+  if (prices.length === 0) return "–";
   const lo = Math.min(...prices);
   const hi = Math.max(...prices);
   return lo === hi ? `$${price(lo)} / 1k pages` : `$${price(lo)}–${price(hi)} / 1k pages`;

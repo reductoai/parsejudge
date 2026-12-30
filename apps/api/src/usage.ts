@@ -11,7 +11,7 @@ export interface Usage {
   readonly runId?: string;
   readonly pageId?: string;
   readonly status: "ok" | "failed";
-  readonly costUsd: number;
+  readonly costUsd: number | null;
   readonly latencyMs: number;
   readonly queueMs?: number;
   readonly promptTokens?: number;
@@ -22,6 +22,7 @@ export interface Usage {
 /**
  * Logs the call to Workers Logs and writes it to the Analytics Engine dataset (`USAGE`, if bound).
  * Columns: index1 = run id; blob1..5 = kind, name, run id, page id, status;
+ * blob6 = "unpriced" when double1 is a placeholder for an unknown cost.
  * double1..6 = cost USD, latency ms, queue ms, prompt tokens, completion tokens, reasoning tokens.
  */
 export const recordUsage = (env: Env, usage: Usage) =>
@@ -30,9 +31,16 @@ export const recordUsage = (env: Env, usage: Usage) =>
       Effect.sync(() =>
         env.USAGE?.writeDataPoint({
           indexes: [usage.runId ?? ""],
-          blobs: [usage.kind, usage.name, usage.runId ?? "", usage.pageId ?? "", usage.status],
+          blobs: [
+            usage.kind,
+            usage.name,
+            usage.runId ?? "",
+            usage.pageId ?? "",
+            usage.status,
+            ...(usage.costUsd === null ? ["unpriced"] : []),
+          ],
           doubles: [
-            usage.costUsd,
+            usage.costUsd ?? 0,
             usage.latencyMs,
             usage.queueMs ?? 0,
             usage.promptTokens ?? 0,
